@@ -26,32 +26,29 @@ installer/lib/*          библиотеки и шаги (env, download, state,
 7.7 даёт `SKIP`, а не `FAIL`; рекомендованный режим для интерактивной работы и CI — PowerShell
 7.7+ (`pwsh`).
 
-Если нужен PowerShell 7, ставьте **последнюю стабильную версию** без администратора и без
-перезагрузки. Вставьте одну строку в Windows PowerShell 5.1 и нажмите Enter:
+Если нужен PowerShell 7 **для всех пользователей**, откройте Windows PowerShell 5.1 **от имени
+администратора** и вставьте одну строку:
+
+```powershell
+$rel = Invoke-RestMethod -Uri "https://api.github.com/repos/PowerShell/PowerShell/releases/latest"; $asset = $rel.assets | Where-Object { $_.name -match '^PowerShell-.*-win-x64\.zip$' } | Select-Object -First 1; if (-not $asset) { throw 'win-x64 zip not found' }; curl.exe -fL --retry 4 --retry-all-errors --retry-delay 2 -o "$env:TEMP\ps-latest.zip" $asset.browser_download_url; if ($LASTEXITCODE -ne 0) { throw "download failed: $LASTEXITCODE" }; $d = "$env:ProgramFiles\PowerShell\7"; New-Item -ItemType Directory -Force $d | Out-Null; Expand-Archive "$env:TEMP\ps-latest.zip" -DestinationPath $d -Force; $p = [Environment]::GetEnvironmentVariable('Path', 'Machine'); if ($p -notlike "*$d*") { [Environment]::SetEnvironmentVariable('Path', "$p;$d", 'Machine') }; & "$d\pwsh.exe" -v
+```
+
+Пакет распаковывается в `C:\Program Files\PowerShell\7`, каталог добавляется в системный `Path`;
+новые сессии увидят `pwsh`. `releases/latest` не включает preview; на момент написания это v7.7.0.
+
+Если прав администратора нет — per-user MSIX, тоже одна строка:
 
 ```powershell
 $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/PowerShell/PowerShell/releases/latest"; $asset = $rel.assets | Where-Object { $_.name -match '^PowerShell-.*\.msixbundle$' } | Select-Object -First 1; if (-not $asset) { throw 'msixbundle not found' }; curl.exe -fL --retry 4 --retry-all-errors --retry-delay 2 -o "$env:TEMP\ps-latest.msixbundle" $asset.browser_download_url; if ($LASTEXITCODE -ne 0) { throw "download failed: $LASTEXITCODE" }; Add-AppxPackage -Path "$env:TEMP\ps-latest.msixbundle"; pwsh -v
 ```
 
-`releases/latest` не включает preview; на момент написания это v7.7.0. MSIX ставится только для
-текущего пользователя, не поддерживает remoting и не даёт писать в `$PSHOME` — для нашего
-опционального интерактивного режима этого достаточно.
+У `Add-AppxPackage` на Windows 11 24H2+ **нет `-AllUsers`**, поэтому MSIX-вариант только для
+текущего пользователя; он также не поддерживает remoting и запись в `$PSHOME`.
 
 Затем закрыть окно и открыть **PowerShell 7** из меню Пуск:
 
 ```powershell
 pwsh -v
-```
-
-Если `Add-AppxPackage` отказал (нет App Installer / MSIX отключён) — зафиксированный portable
-ZIP 7.7.0, тоже без администратора:
-
-```powershell
-$d = "$env:LOCALAPPDATA\Programs\PowerShell\7.7.0"
-New-Item -ItemType Directory -Force $d | Out-Null
-curl.exe -L --retry 3 -o "$env:TEMP\ps77.zip" https://github.com/PowerShell/PowerShell/releases/download/v7.7.0/PowerShell-7.7.0-win-x64.zip
-Expand-Archive "$env:TEMP\ps77.zip" -DestinationPath $d -Force
-& "$d\pwsh.exe" -v
 ```
 
 Проверка окружения перед установкой проекта:
@@ -94,7 +91,7 @@ Install-PackageProvider -Name NuGet -Force -Scope CurrentUser | Out-Null; Instal
 
 Если PowerShell запросит доверие к PSGallery, сначала выполните `Set-PSRepository -Name PSGallery -InstallationPolicy Trusted`. Командлет делает запросы к GitHub API без токена (есть лимит), поэтому при частых прогонах задайте `GH_TOKEN`. Для автоматического чистого прогона этот путь не используется: winget опционален и `SKIP` не меняет `code=0`.
 
-**PowerShell 7.** Проверка: `pwsh -v`. По умолчанию — последняя стабильная версия через GitHub API, одна строка, см. §0; если MSIX не подошёл — portable ZIP 7.7.0 оттуда же:
+**PowerShell 7.** Проверка: `pwsh -v`. По умолчанию — последняя стабильная версия ZIP machine-wide через GitHub API, одна строка, см. §0; без прав администратора — per-user MSIX оттуда же:
 
 ```powershell
 $d = "$env:LOCALAPPDATA\Programs\PowerShell\7.7.0"
