@@ -37,9 +37,8 @@ EXCLUDE_DIRS = {
 }
 EXCLUDE_SUFFIXES = {".pyc"}
 
-# CHANGELOG — история, контент не сканируем; checker и его тесты содержат denylist.
+# Checker и его тесты содержат denylist legacy-токенов, поэтому контент не сканируем.
 CONTENT_EXCLUDE_FILES = {
-    "CHANGELOG.md",
     "scripts/check_ascii_tree.py",
     "scripts/tests/test_check_ascii_tree.py",
 }

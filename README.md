@@ -69,8 +69,10 @@ powershell -NoP -Exec Bypass -File .\bootstrap.ps1 -Yes -ProjectDir "D:\chunk-cu
 | `docs/flags.json` | единственный реестр флагов, шагов и кодов выхода |
 | `LICENSE` | MIT |
 
-Истории решений отдельным файлом нет: принятое воплощено в `RULE.md` и `rule/config.json`,
-ход обсуждения — в git. Все отслеживаемые пути — ASCII; контракт проверяет
+Истории решений отдельным файлом нет: принятое воплощено в `RULE.md` и `rule/config.json`.
+Что изменилось по релизам — в [GitHub Releases](https://github.com/ppogrebnoj/chunk-cutter-ppl-de/releases)
+(теги `v*`); подробности — в issue/PR и `git log`. Версия текущего релиза —
+`MCP-chunk-cutter-ppl-de/version.json`. Все отслеживаемые пути — ASCII; контракт проверяет
 `scripts/check_ascii_tree.py`.
 
 ## Как запустить

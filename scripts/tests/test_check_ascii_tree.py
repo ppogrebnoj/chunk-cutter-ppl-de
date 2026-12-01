@@ -94,7 +94,7 @@ class ScanContentTest(unittest.TestCase):
 class ExclusionTest(unittest.TestCase):
     def test_checker_and_its_tests_are_excluded_from_content_scan(self):
         for rel in ("scripts/check_ascii_tree.py", "scripts/tests/test_check_ascii_tree.py",
-                    FIXTURE_REL, "CHANGELOG.md", "bench/results/summary.json"):
+                    FIXTURE_REL, "bench/results/summary.json"):
             with self.subTest(rel=rel):
                 self.assertTrue(C.is_content_excluded(rel))
 
