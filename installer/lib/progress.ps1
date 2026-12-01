@@ -19,7 +19,7 @@
     Режимы (решает Open-ProgressLog):
       pretty   без -Json: строка на месте через `r + flush, не чаще -ThrottleMs (по умолчанию 500).
                Формат: [12/20] deps · pip torch 2.15.0 · 1.2/2.4 ГБ · 43% · ETA 6 мин
-               (неизвестная величина печатается как …: «1.2 ГБ/…», «…%»)
+               (неизвестные байты печатаются как «1.2 ГБ/…», неизвестный процент не печатается)
       ndjson   -Json -ProgressJson: NDJSON в stdout, по строке на событие, строго ДО итогового
                объекта вызывающего скрипта. Никаких ANSI/`\a`/`\r`/пустых строк между событиями.
       quiet    -Json без -ProgressJson: в stdout ни одного события (обратная совместимость CI),
@@ -355,7 +355,7 @@ function Write-Progress2 {
         if ($null -ne $done -or $null -ne $tot) {
             $line += ' · ' + (& $script:ProgBytes2 $done $tot)   # неизвестная сторона -> …
         }
-        if ($null -ne $pctVal) { $line += ' · ' + [int][math]::Round($pctVal) + '%' } else { $line += ' · …%' }
+        if ($null -ne $pctVal) { $line += ' · ' + [int][math]::Round($pctVal) + '%' }
         if ($null -ne $eta) { $etaTxt = Format-Eta $eta; $line += ' · ETA ' + $etaTxt }
         if ($Msg) { $line += ' · ' + $Msg }
         & $script:ProgDraw $line
