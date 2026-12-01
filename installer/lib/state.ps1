@@ -1,6 +1,6 @@
 ﻿#Requires -Version 5.1
 <#
-    _state.ps1 — артефакты установки (dot-source, без param-блока):
+    state.ps1 — артефакты установки (dot-source, без param-блока):
     фиксированные имена в -ArtifactDir, mutex параллельных прогонов, отчёты и
     mcp-snippet.json (UTF-8 без BOM, кириллица в \uXXXX).
 
@@ -10,7 +10,7 @@
 $script:KiMutex = $null
 
 function Initialize-Artifacts {
-    param([string]$ArtifactDir, [string[]]$Steps = @())
+    param([string]$ArtifactDir)
     if (-not $ArtifactDir) { $ArtifactDir = Get-DefaultArtifactDir }
     if (-not (Test-Path -LiteralPath $ArtifactDir)) {
         New-Item -ItemType Directory -Force -Path $ArtifactDir | Out-Null

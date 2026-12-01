@@ -1,6 +1,6 @@
 ﻿#Requires -Version 5.1
 <#
-    test-progress.ps1 — приёмка scripts\progress.ps1 (агент PROG, Этап 1).
+    test-progress.ps1 — приёмка installer\lib\progress.ps1 (живой прогресс установщика).
 
         powershell -NoProfile -ExecutionPolicy Bypass -File scripts\tests\test-progress.ps1
         powershell -NoProfile -ExecutionPolicy Bypass -File scripts\tests\test-progress.ps1 -Fast   # без замера на Z:
@@ -30,7 +30,7 @@ $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 
 $Root   = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)   # scripts\tests -> scripts -> корень проекта
-$Module = Join-Path $Root 'scripts\progress.ps1'
+$Module = Join-Path $Root 'installer\lib\progress.ps1'
 $PSExe  = (Join-Path $PSHOME 'powershell.exe')
 $Tmp    = Join-Path ([System.IO.Path]::GetTempPath()) ('pi-progress-test-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 $null   = New-Item -ItemType Directory -Path $Tmp -Force

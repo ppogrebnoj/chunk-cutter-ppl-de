@@ -135,6 +135,18 @@ $missingKit = Join-Path $tmp 'missing-kit.zip'
 $r5 = Invoke-Ki $entry @('-OfflineKit',$missingKit,'-Json')
 Check-Ok ($r2.rc -eq 2 -and "$($r2.json.detail)" -match 'mcp-snippet' -and $r5.rc -eq 5 -and "$($r5.json.detail)" -match 'not delivered') 'BLOCK 2 vs DELIVERY 5' ("r2=$($r2.rc) r5=$($r5.rc)")
 
+# 11a. зарезервированные флаги не обещают ложный успех (code=0)
+foreach ($rf in @('Repair','Update','CheckUpdates','RaisePython')) {
+    $rRf = Invoke-Ki $entry @("-$rf",'-Json')
+    Check-Ok ($rRf.rc -eq 2 -and "$($rRf.json.detail)" -match 'reserved') "reserved flag -$rf => 2/BLOCK" ("rc=$($rRf.rc) detail=$($rRf.json.detail)")
+}
+
+# 11b. существующий офлайн-набор => 2/BLOCK с ручной командой распаковки (не code=0)
+$realKit = Join-Path $tmp 'kit.zip'
+[IO.File]::WriteAllBytes($realKit, [byte[]](80,75,3,2,0,0,0,0))
+$rKit = Invoke-Ki $entry @('-OfflineKit',$realKit,'-Json')
+Check-Ok ($rKit.rc -eq 2 -and "$($rKit.json.detail)" -match 'offline_kit.ps1 -Action unpack') 'offline kit present => 2/BLOCK with unpack cmd' ("rc=$($rKit.rc) detail=$($rKit.json.detail)")
+
 # 12. -Check writes no report/progress files
 $checkArt = Join-Path $tmp 'check-art'
 $null = Invoke-Ki $entry @('-Check','doctor','-Json','-ArtifactDir',$checkArt)

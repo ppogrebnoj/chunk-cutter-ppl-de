@@ -1,6 +1,6 @@
 ﻿#Requires -Version 5.1
 <#
-    test-inventory.ps1 — приёмка scripts/inventory.ps1 (Этап −1, §Г.5 плана).
+    test-inventory.ps1 — приёмка installer/lib/inventory.ps1 (контракт: installer/INSTALL.md §3).
 
         powershell -NoProfile -ExecutionPolicy Bypass -File scripts\tests\test-inventory.ps1
 
@@ -16,7 +16,7 @@
       8. -NoNetwork: сеть = NOTE с текстом «как проверить руками»;
       9. GH_TOKEN не утекает в вывод (маскируется github_pat_***, печатается только длина);
      10. -Log: файл создаётся и содержит таблицу;
-     10б. dot-source (сценарий all.ps1): с сентинелом $global:KI_LIB_ONLY=$true файл молчит,
+     10б. dot-source (библиотечный режим install.ps1): с сентинелом $global:KI_LIB_ONLY=$true файл молчит,
           а Get-Inventory -Quiet печатает РОВНО ОДНУ строку (код), без таблицы и JSON;
      10б2. -Quiet не ломает -Log (лог пишется, stdout чистый);
      10в. dot-source НЕ затирает переменные вызывающего ($Json/$NoNetwork/$Log);
@@ -38,7 +38,7 @@ $ErrorActionPreference = "Continue"
 try { [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false) } catch { }
 
 if (-not $InventoryPath) {
-    $InventoryPath = (Join-Path $PSScriptRoot "..\inventory.ps1")
+    $InventoryPath = (Join-Path $PSScriptRoot "..\..\installer\lib\inventory.ps1")
 }
 $InventoryPath = [System.IO.Path]::GetFullPath($InventoryPath)
 
@@ -72,7 +72,7 @@ $allowedStatus = @(
 )
 $blockingStatus = @("MISSING", "WRONG", "BASE_ONLY", "LOW", "PARTIAL", "UNKNOWN")
 
-Write-Output "=== test-inventory: приёмка scripts/inventory.ps1 ==="
+Write-Output "=== test-inventory: приёмка installer/lib/inventory.ps1 ==="
 Write-Output ("инвентарь: " + $InventoryPath)
 if (-not (Test-Path -LiteralPath $InventoryPath)) {
     Write-Bad "файл inventory.ps1 существует" $InventoryPath
@@ -184,7 +184,7 @@ Check "fix — одна строка (одна команда)" ($multiFix.Count
 
 $okWithFix = @()
 foreach ($it in $items) {
-    # подсказка на OK допустима: кэш есть, но «all.ps1 -Steps models» докупиит отсутствующие модели —
+    # подсказка на OK допустима: кэш есть, но «install.ps1 -Steps models» докупиит отсутствующие модели —
     # это не блокер; блокирующие позиции проверяются выше (у MISSING/WRONG/… fix обязан быть)
     if ($it.status -eq "OK" -and $it.fix -and @("stanza_cache", "hf_cache", "pip_cache", "project_venv") -notcontains $it.name) { $okWithFix += $it.name }
 }
@@ -355,7 +355,7 @@ Check "-Log: файл создан" $logOk $logPath
 Check "-Log: в файле есть таблица и итог" (($logText -match "ИНВЕНТАРИЗАЦИЯ") -and ($logText -match "code")) ("{0} байт" -f $logText.Length)
 if ($logOk) { Remove-Item -LiteralPath $logPath -Force -ErrorAction SilentlyContinue }
 
-# ------------------------------------------------------------------ dot-source (сценарий all.ps1)
+# ------------------------------------------------------------------ dot-source (библиотечный режим install.ps1)
 
 # Потребитель ставит сентинел, потом dot-source: в stdout должна быть РОВНО ОДНА строка
 # результата, без таблицы (регрессия: таблица печаталась при dot-source).

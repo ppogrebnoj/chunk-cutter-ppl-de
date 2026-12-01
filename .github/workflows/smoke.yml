@@ -126,7 +126,7 @@ jobs:
         shell: powershell
         run: |
           # -Check-режимы только читают; inventory.ps1 как отдельный CLI тоже работает.
-          powershell -NoProfile -ExecutionPolicy Bypass -File scripts/inventory.ps1 -Json -NoNetwork
+          powershell -NoProfile -ExecutionPolicy Bypass -File installer/lib/inventory.ps1 -Json -NoNetwork
           if ($LASTEXITCODE -ge 4) { "::error::inventory.ps1 дал код $LASTEXITCODE"; exit 1 }
           powershell -NoProfile -ExecutionPolicy Bypass -File scripts/tests/test-inventory.ps1 -CI
           if ($LASTEXITCODE) { exit $LASTEXITCODE }

@@ -16,7 +16,10 @@ installer/lib/*          библиотеки и шаги (env, download, state,
 ```
 
 Корневой `install.ps1` — публичный forwarder на оркестратор; `scripts/all.ps1` удалён.
-Порядок шагов и реестр флагов — `docs/flags.json` (или `-Check capabilities`).
+Порядок шагов и реестр флагов — `docs/flags.json` (или `-Check capabilities`). Шаги
+`winget` и `powershell` — это проверки наличия, а не установщики: они всегда дают
+`SKIP` (winget опционален, все загрузки идут напрямую; PowerShell 7 не обязателен,
+прогон идёт на Windows PowerShell 5.1).
 
 ## 0. PowerShell: что реально нужно
 
@@ -169,8 +172,10 @@ python -m pip install --dry-run --only-binary=:all: -r installer/requirements.lo
 | `-Json`, `-ProgressJson` | финальный JSON и NDJSON-поток в stdout (в файл поток пишется всегда). Для работы руками лучше без `-Json`: в этом режиме на экране живая строка прогресса |
 | `-ProjectDir` | bootstrap-only: каталог разворачивания проекта, по умолчанию `%USERPROFILE%\chunk-cutter-ppl-de` |
 | `-ArtifactDir`, `-Python`, `-TargetDir`, `-ModelsDir` | каталоги и явный интерпретатор |
-| `-Models`, `-OfflineKit`, `-Steps`, `-Resume`, `-Force` | дополнительные процессоры, офлайн-набор, выбор/продолжение шагов |
-| `-Repair`, `-Uninstall`, `-Update`, `-CheckUpdates`, `-RaisePython`, `-MakeOfflineKit` | жизненный контур |
+| `-Models`, `-Steps`, `-Resume`, `-Force` | дополнительные процессоры, выбор/продолжение шагов |
+| `-OfflineKit <zip>` | проверка набора: файла нет → `5`; установка из набора не реализована → `2/BLOCK` (распаковка вручную, см. §4) |
+| `-Repair`, `-Update`, `-CheckUpdates`, `-RaisePython` | зарезервированы, не реализованы → `2/BLOCK` |
+| `-Uninstall`, `-MakeOfflineKit` | удаление созданных файлов; сборка офлайн-набора |
 
 Сетевые настройки передаются переменными окружения процесса: `HTTP_PROXY` / `HTTPS_PROXY`
 (curl, pip), `HF_ENDPOINT` (зеркало Hugging Face), `PIP_CACHE_DIR`, `HF_HOME`.
@@ -272,8 +277,14 @@ Range GET по фактическим ассетам. Обрывы TLS (`10054`,
 Офлайн-набор (архив репозитория + колёса + модели + SHA256):
 
 ```powershell
-.\install.ps1 -MakeOfflineKit -Yes       # собрать в ArtifactDir
-.\install.ps1 -OfflineKit <zip> -Yes     # установить из набора
+.\install.ps1 -MakeOfflineKit              # собрать в ArtifactDir (pwsh, если есть, иначе powershell)
+```
+
+Установка из набора пока не реализована: `-OfflineKit <zip>` проверяет наличие файла
+(нет → `5`, есть → `2/BLOCK`). Распаковка — вручную, готовой командой из BLOCK-ответа:
+
+```powershell
+powershell -File installer\install_tools\offline_kit.ps1 -Action unpack -Archive <kit.zip> -TargetDir <каталог проекта> -Force
 ```
 
 Базовые объёмы фиксируются в полях отчёта `sizes`: пакеты ≈170 МБ, модели ≈315 МБ.
@@ -315,10 +326,11 @@ Range GET по фактическим ассетам. Обрывы TLS (`10054`,
 
 ```powershell
 .\install.ps1 -Resume -Steps models -Yes
-.\install.ps1 -Repair -Yes
-.\install.ps1 -Update -Yes
 .\install.ps1 -Uninstall -Force -Yes
 ```
+
+`-Repair`, `-Update`, `-CheckUpdates`, `-RaisePython` зарезервированы и не реализованы —
+возвращают `2/BLOCK` с подсказкой повторить работу через `-Steps`.
 
 Шаг `venv` создаёт `.venv`, шаг `deps` ставит пакеты туда (`mode: "venv"`).
 `-Force` включает только потенциально разрушительные/сетевые операции: `git fetch` с таймаутом

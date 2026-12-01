@@ -149,7 +149,10 @@ if ($Check) {
 # ------------------------------------------------------------- special modes
 if ($MakeOfflineKit) {
     $tool = Join-Path $PSScriptRoot 'install_tools\offline_kit.ps1'
-    & pwsh -NoProfile -File $tool -Action make -TargetDir $Root -ArtifactDir $(if ($ArtifactDir) { $ArtifactDir } else { Join-Path $Root '.tmp' }) -Python $Python
+    # offline_kit.ps1 требует только PS 5.1: pwsh используем, если он уже есть,
+    # иначе Windows PowerShell — иначе сценарий падал бы на машине без PowerShell 7.
+    $kitShell = if (Get-Command pwsh -ErrorAction SilentlyContinue) { 'pwsh' } else { 'powershell' }
+    & $kitShell -NoProfile -File $tool -Action make -TargetDir $Root -ArtifactDir $(if ($ArtifactDir) { $ArtifactDir } else { Join-Path $Root '.tmp' }) -Python $Python
     exit $LASTEXITCODE
 }
 if ($Uninstall) {
@@ -165,9 +168,19 @@ if ($OfflineKit -and -not (Test-Path -LiteralPath $OfflineKit)) {
     Emit ([pscustomobject]@{ code = 5; ok = $false; detail = "offline kit not delivered: $OfflineKit"; retryable = $true })
     exit 5
 }
-if ($CheckUpdates -or $RaisePython -or $Update -or $OfflineKit) {
-    Emit ([pscustomobject]@{ code = 0; ok = $true; detail = 'flag accepted; handling deferred to next session' })
-    exit 0
+if ($OfflineKit) {
+    # Установка из набора не реализована: честный BLOCK с готовой ручной командой
+    # распаковки, а не ложный code=0 от заглушки.
+    $unpack = "powershell -File installer\install_tools\offline_kit.ps1 -Action unpack -Archive `"$OfflineKit`" -TargetDir `"$Root`" -Force"
+    Emit ([pscustomobject][ordered]@{ code = 2; ok = $false; retryable = $false; detail = "install from offline kit is not implemented; unpack manually: $unpack" })
+    exit 2
+}
+foreach ($reservedFlag in @('Repair','Update','CheckUpdates','RaisePython')) {
+    if (Get-Variable -Name $reservedFlag -ValueOnly) {
+        # Флаги зарезервированы в docs/flags.json, но не реализованы: не обещаем успех.
+        Emit ([pscustomobject][ordered]@{ code = 2; ok = $false; retryable = $false; detail = "-$reservedFlag is reserved and not implemented; repeat the work with steps: install.ps1 -Steps <ids> -Yes (see installer\INSTALL.md)" })
+        exit 2
+    }
 }
 
 # ------------------------------------------------------------- install mode

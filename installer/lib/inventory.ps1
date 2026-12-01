@@ -1,31 +1,31 @@
 ﻿#Requires -Version 5.1
 <#
-    inventory.ps1 — инвентаризация среды chunk-cutter-ppl-de (Этап −1; FR-13..FR-17, §Г плана,
-    раздел «scripts/inventory.ps1» CONTRACT.md).
+    inventory.ps1 — инвентаризация среды chunk-cutter-ppl-de (только чтение).
+    Контракт: installer/INSTALL.md §3; реестр флагов — docs/flags.json.
 
     ТОЛЬКО ЧТЕНИЕ: ничего не устанавливает, не правит реестр, не создаёт файлов (кроме явного -Log).
     Первым делом пересобирает PATH = Machine + User — иначе из-под шелла агента/CI (pi, bash)
     не видно WindowsApps-алиасов winget/python, и «нет в PATH» читается как «не установлено» (FR-15).
 
     Файл (код выхода = code):
-        powershell -NoProfile -ExecutionPolicy Bypass -File scripts\inventory.ps1 [-Json] [-NoNetwork] [-RequiredOnly] [-Log <path>]
+        powershell -NoProfile -ExecutionPolicy Bypass -File installer\lib\inventory.ps1 [-Json] [-NoNetwork] [-RequiredOnly] [-Log <path>]
 
     Dot-source:
         $global:KI_LIB_ONLY = $true          # ОБЯЗАТЕЛЬНО перед dot-source (см. ниже)
-        . .\scripts\inventory.ps1
+        . .\installer\lib\inventory.ps1
         $inv = Get-Inventory -NoNetwork          # { code, elapsed, items[] }; ПЕЧАТАЕТ НИЧЕГО
         item  = { name, need, status, version, path, fix, note }
         need  = required | optional
         status= OK MISSING WRONG BASE_ONLY PARTIAL LOW UNKNOWN SLOW NOTE ADMIN USER set NOT_SET NOT_REQUIRED
         fix   = одна готовая команда (MISSING/WRONG/BASE_ONLY/LOW); для UNKNOWN — как проверить руками
         version/path — пустые ($null), если компонента нет: «OK по умолчанию» запрещено.
-        Get-Inventory -Quiet → не печатает ничего (библиотечный режим all.ps1/CI), объект возвращает;
+        Get-Inventory -Quiet → не печатает ничего (библиотечный режим install.ps1/CI), объект возвращает;
         без -Quiet печатает таблицу (или JSON при -Json). -Log пишется в обоих случаях.
 
     Коды: 0 — всё требуемое на месте; 2 — нужен человек (не хватает требуемого или не смогли проверить);
           4 — сломан запуск самой инвентаризации (не Windows).
 
-    19 позиций, имена и состав — CONTRACT.md + §Г.3 плана.
+    19 позиций, имена и состав фиксированы тестом scripts/tests/test-inventory.ps1.
 
     Скорость: без сети ≤ 3 с (сетевой блок отдельный: HEAD, 5 с/хост, отключается -NoNetwork).
     Чтобы уложиться, python/pip/venv проверяются ОДНИМ запуском python (importlib.util.find_spec +
@@ -38,8 +38,8 @@
         $global:KI_LIB_ONLY = $true
     тогда файл только определяет функции (Get-Inventory и служебные) и ничего не печатает.
     Файл также понимает ключи -Json/-NoNetwork/-RequiredOnly/-Log, разбирая $args.
-    Пример безопасного вызова из all.ps1:
-        $global:KI_LIB_ONLY = $true; . .\scripts\inventory.ps1
+    Пример безопасного вызова из install.ps1:
+        $global:KI_LIB_ONLY = $true; . .\installer\lib\inventory.ps1
         $inv = Get-Inventory -NoNetwork -Quiet        # молчит, возвращает {code,elapsed,items}
 #>
 
@@ -643,7 +643,7 @@ function Get-Inventory {
                 if ($code -gt 0) { $ok++; $lines += "$h $code" } else { $lines += "$h FAIL" }
             }
             $netStatus = "MISSING"; if ($ok -eq $hosts.Count) { $netStatus = "OK" } elseif ($ok -gt 0) { $netStatus = "PARTIAL" }
-            Add-InvItem "network" "required" $netStatus ("$ok/$($hosts.Count) OK") "" "TLS-reset 10054 — повторить шаг; модели офлайн: -Zip <архив> или resources.json в кэш" ($lines -join " | ")
+            Add-InvItem "network" "required" $netStatus ("$ok/$($hosts.Count) OK") "" "TLS-reset 10054 — повторить шаг; модели офлайн: installer\install_tools\offline_kit.ps1 -Action unpack -Archive <kit.zip>" ($lines -join " | ")
         }
 
         # ---------------------------------------------------------------- MCP-клиент
@@ -675,13 +675,13 @@ function Get-Inventory {
                 $pvStatus = "UNKNOWN"; $pvPath = $venvPy; $pvNote = "не смогли запустить $venvPy; проверить руками: & '$venvPy' -V"
             }
         }
-        Add-InvItem "project_venv" "required" $pvStatus $pvVer $pvPath "all.ps1 -Steps venv,deps" $pvNote
+        Add-InvItem "project_venv" "required" $pvStatus $pvVer $pvPath "install.ps1 -Steps venv,deps -Yes" $pvNote
 
         # ---------------------------------------------------------------- кэши моделей / pip
         $stanPath = Get-StanzaResourcesDir
         $stanExists = Test-Path -LiteralPath $stanPath
         $stanMB = Get-InvDirSizeMB $stanPath
-        $stanFix = "all.ps1 -Steps models  |  офлайн: -Zip stanza-models-de-*.zip"
+        $stanFix = "install.ps1 -Steps models -Yes  |  офлайн: offline_kit.ps1 -Action unpack -Archive <kit.zip> -Force"
         if ($null -eq $stanMB -and $stanExists) {
             Add-InvItem "stanza_cache" "optional" "UNKNOWN" "" $stanPath "проверить руками: правый клик по $stanPath → Свойства (размер)" "размер не измерен: обход каталога не уложился в 1.5 с"
         } elseif (-not $stanExists) {
@@ -700,11 +700,11 @@ function Get-Inventory {
             if (Test-Path -LiteralPath $hfPath) {
                 Add-InvItem "hf_cache" "optional" "UNKNOWN" "" $hfPath "проверить руками: правый клик по $hfPath → Свойства (размер)" "размер не измерен: обход каталога не уложился в 1.5 с"
             } else {
-                Add-InvItem "hf_cache" "optional" "MISSING" "" "" "all.ps1 -Steps models" ("каталога нет ($hfPath) — huggingface-кэш пуст")
+                Add-InvItem "hf_cache" "optional" "MISSING" "" "" "install.ps1 -Steps models -Yes" ("каталога нет ($hfPath) — huggingface-кэш пуст")
             }
         } else {
             $st = "MISSING"; if ($hfMB -ge 300) { $st = "OK" } elseif ($hfMB -gt 0) { $st = "PARTIAL" }
-            Add-InvItem "hf_cache" "optional" $st ("$hfMB MB") $hfPath "all.ps1 -Steps models" "норма ≥ 300 МБ (torch и колёса из HF)"
+            Add-InvItem "hf_cache" "optional" $st ("$hfMB MB") $hfPath "install.ps1 -Steps models -Yes" "норма ≥ 300 МБ (torch и колёса из HF)"
         }
 
         $pipPath = "$env:LOCALAPPDATA\pip\Cache"
@@ -736,7 +736,7 @@ function Get-Inventory {
         try { [IO.File]::AppendAllText($Log, (($text -join "`r`n") + "`r`n"), [System.Text.UTF8Encoding]::new($false)) } catch { }
     }
     # Печать: таблица (или JSON при -Json). -Quiet — не печатать НИЧЕГО (библиотечный режим:
-    # all.ps1/CI), объект {code,elapsed,items} возвращается всегда. -Log пишется и в -Quiet.
+    # install.ps1/CI), объект {code,elapsed,items} возвращается всегда. -Log пишется и в -Quiet.
     if (-not $Quiet) {
         if ($Json) { Out-InvLine ($obj | ConvertTo-Json -Depth 5) }
         else { foreach ($l in $text) { Out-InvLine $l } }
@@ -748,8 +748,8 @@ function Get-Inventory {
 
 function Write-InvUsage {
     [Console]::Out.WriteLine("inventory.ps1 — инвентаризация среды chunk-cutter-ppl-de (только чтение)")
-    [Console]::Out.WriteLine("  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\inventory.ps1 [-Json] [-NoNetwork] [-RequiredOnly] [-Log <path>]")
-    [Console]::Out.WriteLine("  dot-source: . .\scripts\inventory.ps1  →  Get-Inventory [-Json] [-NoNetwork] [-RequiredOnly] [-Log <path>]")
+    [Console]::Out.WriteLine("  powershell -NoProfile -ExecutionPolicy Bypass -File installer\lib\inventory.ps1 [-Json] [-NoNetwork] [-RequiredOnly] [-Log <path>]")
+    [Console]::Out.WriteLine("  dot-source: . .\installer\lib\inventory.ps1  →  Get-Inventory [-Json] [-NoNetwork] [-RequiredOnly] [-Log <path>]")
     [Console]::Out.WriteLine("  коды: 0 — всё требуемое на месте; 2 — нужен человек; 4 — сломан запуск")
 }
 
@@ -783,7 +783,7 @@ function Invoke-InventoryCli {
     exit $inv.code
 }
 
-# Сентинел: потребитель (all.ps1) ставит $global:KI_LIB_ONLY = $true перед dot-source —
+# Сентинел: потребитель (install.ps1) ставит $global:KI_LIB_ONLY = $true перед dot-source —
 # тогда файл только определяет функции и НЕ печатает таблицу (и не делает exit).
 # Дополнительно: $MyInvocation.InvocationName -eq '.' — обычный dot-source в PS 5.1.
 if ((-not $global:KI_LIB_ONLY) -and $MyInvocation.InvocationName -ne ".") {
