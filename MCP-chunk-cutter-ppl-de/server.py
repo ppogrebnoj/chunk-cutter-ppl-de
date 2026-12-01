@@ -117,12 +117,12 @@ DEFAULT_CHARS_PER_SEC = 4.0
 
 # Правило сегментации (validator.py + config.json) живёт отдельно от сервера.
 # Путь — переменная окружения RULE_ROOT (поле env в mcp.json), иначе — дефолт:
-# папка «правило» рядом с этим файлом (MCP-stanza-german/../rule). Так сервер
+# папка «правило» рядом с этим файлом (MCP-chunk-cutter-ppl-de/../rule). Так сервер
 # работает после переноса проекта в любой каталог, без правки кода.
 RULE_ROOT_DEFAULT = str(Path(__file__).resolve().parent.parent / "rule")
 
 mcp = FastMCP(
-    "stanza-german",
+    "chunk-cutter-ppl-de",
     instructions=(
         "Stanza de: segment_german — нарезать текст на блоки по правилу V4 (with_check=true — "
         "ещё и проверить результат); check_segmentation — проверить готовую разбивку "
@@ -311,7 +311,7 @@ def _pipeline_info_impl() -> dict:
 
     pipe = get_pipeline()
     return {
-        "server": "stanza-german",
+        "server": "chunk-cutter-ppl-de",
         "server_version": _get_server_version(),
         "log_file": _SERVER_LOG_FILE,
         "language": LANGUAGE,

@@ -261,11 +261,11 @@ class MergeGateRulesTest(unittest.TestCase):
 class MergeGateRepoTest(unittest.TestCase):
     def test_parse_repo_from_https_and_ssh(self):
         self.assertEqual(
-            G.parse_repo_from_url("https://github.com/ppogrebnoj/stanza-german-ppl.git"),
-            "ppogrebnoj/stanza-german-ppl")
+            G.parse_repo_from_url("https://github.com/ppogrebnoj/chunk-cutter-ppl-de.git"),
+            "ppogrebnoj/chunk-cutter-ppl-de")
         self.assertEqual(
-            G.parse_repo_from_url("git@github.com:ppogrebnoj/stanza-german-ppl.git"),
-            "ppogrebnoj/stanza-german-ppl")
+            G.parse_repo_from_url("git@github.com:ppogrebnoj/chunk-cutter-ppl-de.git"),
+            "ppogrebnoj/chunk-cutter-ppl-de")
 
     def test_bad_repo_raises_gate_error(self):
         with self.assertRaises(G.GateError) as caught:

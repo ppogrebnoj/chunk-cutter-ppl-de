@@ -1,8 +1,8 @@
 {
   "mcpServers": {
-    "stanza-german": {
+    "chunk-cutter-ppl-de": {
       "command": "<PROJECT_ROOT>\\.venv\\Scripts\\python.exe",
-      "args": ["<PROJECT_ROOT>\\MCP-stanza-german\\server.py"],
+      "args": ["<PROJECT_ROOT>\\MCP-chunk-cutter-ppl-de\\server.py"],
       "env": {
         "RULE_ROOT": "<PROJECT_ROOT>\\rule",
         "PYTHONUTF8": "1",

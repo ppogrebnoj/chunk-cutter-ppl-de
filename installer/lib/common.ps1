@@ -17,6 +17,55 @@ function New-StepResult {
     }
 }
 
+function Quote-ObservedArg {
+    param([string]$Value)
+    if ($Value -match '[\s"]') { return ('"' + $Value.Replace('"', '\"') + '"') }
+    return $Value
+}
+
+# Долгий подпроцесс с живым пульсом: Start-Process + опрос HasExited в основном
+# потоке (без фоновых runspace и таймеров, которые в PS 5.1 не запускают scriptblock).
+# Потоки пишутся в <step>.stdout.log / <step>.stderr.log, а не в $null.
+function Invoke-ObservedProcess {
+    param(
+        [Parameter(Mandatory = $true)][string]$FilePath,
+        [string[]]$ArgumentList = @(),
+        [Parameter(Mandatory = $true)][string]$Step,
+        [string]$Sub = '',
+        [string]$ArtifactDir = '',
+        [string]$PulseMsg = '',
+        [int]$TickMs = 700,
+        [int]$TimeoutSec = 0
+    )
+    if (-not $ArtifactDir) { $ArtifactDir = [IO.Path]::GetTempPath() }
+    $out = Join-Path $ArtifactDir ($Step + '.stdout.log')
+    $err = Join-Path $ArtifactDir ($Step + '.stderr.log')
+    $quoted = @()
+    foreach ($a in $ArgumentList) { $quoted += Quote-ObservedArg ([string]$a) }
+
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    $proc = Start-Process -FilePath $FilePath -ArgumentList $quoted -PassThru -NoNewWindow `
+        -RedirectStandardOutput $out -RedirectStandardError $err
+    while (-not $proc.HasExited) {
+        Write-ProgressPulse -Step $Step -Sub $Sub -Msg $PulseMsg
+        if ($TimeoutSec -gt 0 -and $sw.Elapsed.TotalSeconds -ge $TimeoutSec) {
+            try { $proc.Kill() } catch { }
+            break
+        }
+        Start-Sleep -Milliseconds $TickMs
+    }
+    $proc.WaitForExit()
+    $sw.Stop()
+    $timedOut = ($TimeoutSec -gt 0 -and $sw.Elapsed.TotalSeconds -ge $TimeoutSec)
+    return [pscustomobject]@{
+        rc      = $(if ($timedOut) { 124 } else { [int]$proc.ExitCode })
+        timeout = $timedOut
+        seconds = $sw.Elapsed.TotalSeconds
+        stdout  = $out
+        stderr  = $err
+    }
+}
+
 function Test-VenvBusy {
     param([string]$Root)
     $vp = Join-Path $Root '.venv\Scripts\python.exe'

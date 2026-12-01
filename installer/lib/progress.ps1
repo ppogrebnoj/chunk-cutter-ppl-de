@@ -11,6 +11,7 @@
                          -Steps @('preflight','venv','deps','models','mcp','doctor')
         Write-Step      -Step 'deps' -State start
         Write-Progress2 -Step 'deps' -Sub 'pip torch 2.15.0' -BytesDone $b -BytesTotal $t
+        Write-ProgressPulse -Step 'deps' -Sub 'pip torch 2.15.0' -Msg 'установка'  # пульс без известных байт
         Write-Progress2 -Step 'deps' -Sub 'модели de' -Msg 'распаковка' -EtaSec 42
         Write-Step      -Step 'deps' -State ok -Seconds 61.2 -Msg 'torch 2.15.0, numpy 2.5.5'
         Close-ProgressLog        # ОБЯЗАТЕЛЬНО: сбрасывает хвост NDJSON до итогового объекта
@@ -61,6 +62,7 @@ $script:Prog = @{
     PrettyOpen = $false
     PrettyLen  = 0
     LastEmit   = 0            # ticks последнего изданного события (троттлинг)
+    PulseTick  = 0            # счётчик символов пульса |/-\
     RateKey    = ''           # ключ (шаг|подшаг) для оценки скорости
     Rate       = 0.0          # байт/сек по дельте последних двух замеров
     LastBytes  = $null
@@ -174,6 +176,7 @@ function Open-ProgressLog {
     $script:Prog.PrettyOpen = $false
     $script:Prog.PrettyLen  = 0
     $script:Prog.LastEmit   = 0
+    $script:Prog.PulseTick  = 0
     $script:Prog.FlushTick  = 0
     $script:Prog.RateKey    = ''
     $script:Prog.Rate       = 0.0
@@ -376,7 +379,7 @@ function Write-Progress2 {
         # редкий случай: кавычка/слэш/control-char — собираем событие с экранированием
         $line = '{"t":"' + $prog.Ts + '","ev":"' + (& $script:ProgEsc $sv[0]) + '","step":"' + (& $script:ProgEsc $sv[1]) +
                 '","sub":"' + (& $script:ProgEsc $sv[2]) + '","pct":' + $jPct + ',"bytes":' + $jDone +
-                '","total":' + $jTotal + '","eta":' + $jEta + '","msg":"' + (& $script:ProgEsc $sv[3]) + '"}'
+                ',"total":' + $jTotal + ',"eta":' + $jEta + ',"msg":"' + (& $script:ProgEsc $sv[3]) + '"}'
     }
     if ($prog.Mode -eq 'ndjson') {
         if ($prog.Writer) {
@@ -395,6 +398,25 @@ function Write-Progress2 {
     if ($prog.EventFile) {
         try { [System.IO.File]::AppendAllText($prog.EventFile, $line + "`n", $prog.Utf8NoBom) } catch { }
     }
+    return
+}
+
+# ------------------------------------------------------- 3b. пульс (признак: шаг жив)
+# Спиннер для шагов, где нет известного объёма/процента (pip, stanza.download, приёмка).
+# Вызывает Write-Progress2 без троттлинга: один тик = одна строка/событие.
+function Write-ProgressPulse {
+    param(
+        [string]$Step = "",
+        [string]$Sub = "",
+        [string]$Msg = ""
+    )
+
+    if (-not $Step) { $Step = $script:Prog.CurStep }
+    if (-not $Step) { $Step = 'progress' }
+    $spin = @('|', '/', '-', '\')[$script:Prog.PulseTick % 4]
+    $script:Prog.PulseTick = $script:Prog.PulseTick + 1
+    $text = if ($Msg) { $spin + ' ' + $Msg } else { $spin }
+    Write-Progress2 -Step $Step -Sub $Sub -Msg $text -ThrottleMs 0
     return
 }
 

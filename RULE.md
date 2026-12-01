@@ -10,7 +10,7 @@
 |---|---|---|
 | нарезчик «вставил текст — получил блоки» | режет предложение сам | `rule/segment.py` |
 | валидатор «проверь мою разбивку» | говорит compliant / non_compliant и где ошибка | `rule/validator.py` |
-| в чате | те же два инструмента: `segment_german`, `check_segmentation` | `MCP-stanza-german/` |
+| в чате | те же два инструмента: `segment_german`, `check_segmentation` | `MCP-chunk-cutter-ppl-de/` |
 
 Все числа правила — в `rule/config.json` (раздел `segment`). В коде чисел и немецких слов нет.
 

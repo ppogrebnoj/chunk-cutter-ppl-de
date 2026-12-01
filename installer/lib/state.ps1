@@ -22,7 +22,7 @@ function Initialize-Artifacts {
     # параллельные прогоны одного каталога артефактов разделяет mutex
     $key = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((Resolve-Path -LiteralPath $ArtifactDir).Path))
     if ($key.Length -gt 100) { $key = $key.Substring(0, 100) }
-    $name = 'Global\stanza-german-install-' + $key
+    $name = 'Global\chunk-cutter-ppl-de-install-' + $key
     $m = New-Object System.Threading.Mutex($false, $name)
     $got = $false
     try { $got = $m.WaitOne(10000) } catch { $got = $false }

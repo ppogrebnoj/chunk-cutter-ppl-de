@@ -19,7 +19,7 @@ jobs:
         id: version
         shell: powershell
         run: |
-          $data = Get-Content .\MCP-stanza-german\version.json -Raw -Encoding UTF8 | ConvertFrom-Json
+          $data = Get-Content .\MCP-chunk-cutter-ppl-de\version.json -Raw -Encoding UTF8 | ConvertFrom-Json
           $version = [string]$data.server_version
           if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "version.json: некорректная версия '$version'" }
           $tag = "v$version"
@@ -43,8 +43,8 @@ jobs:
           $assets = @(
             (Join-Path $dir 'bootstrap.ps1'),
             (Join-Path $dir 'bootstrap.ps1.sha256'),
-            (Join-Path $dir 'stanza-german-ppl-source.zip'),
-            (Join-Path $dir 'stanza-german-ppl-source.zip.sha256'),
+            (Join-Path $dir 'chunk-cutter-ppl-de-source.zip'),
+            (Join-Path $dir 'chunk-cutter-ppl-de-source.zip.sha256'),
             (Join-Path $dir 'RELEASE_BODY.md')
           )
           gh release create $tag --title "Installer $tag" --notes-file (Join-Path $dir 'RELEASE_BODY.md') $assets

@@ -100,7 +100,7 @@ class ExclusionTest(unittest.TestCase):
 
     def test_regular_docs_are_scanned(self):
         for rel in ("README.md", "installer/INSTALL.md", ".github/workflows/contract.yml",
-                    "installer/lib/inventory.ps1", "MCP-stanza-german/mcp.json.example"):
+                    "installer/lib/inventory.ps1", "MCP-chunk-cutter-ppl-de/mcp.json.example"):
             with self.subTest(rel=rel):
                 self.assertFalse(C.is_content_excluded(rel))
 

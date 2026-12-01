@@ -29,7 +29,7 @@ jobs:
           python-version: "3.15"
 
       - name: Синтаксис всех файлов (только stdlib)
-        run: python -m compileall -q rule bench scripts installer/lib/checks MCP-stanza-german
+        run: python -m compileall -q rule bench scripts installer/lib/checks MCP-chunk-cutter-ppl-de
 
       - name: Гейт целостности (fast, без Stanza)
         env:
@@ -52,7 +52,7 @@ jobs:
           python installer/lib/checks/doctor.py --help
           python scripts/unpack_models.py --help
           python scripts/pack_models.py --help
-          python -c "import json;json.load(open('MCP-stanza-german/mcp.json.example',encoding='utf-8'))"
+          python -c "import json;json.load(open('MCP-chunk-cutter-ppl-de/mcp.json.example',encoding='utf-8'))"
 
   full:
     # Самый важный гейт: требования из installer/requirements.txt должны быть ДОСТАТОЧНЫ,

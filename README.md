@@ -1,30 +1,61 @@
-# Нарезка немецкого текста на блоки для заучивания
+# chunk-cutter-ppl-de — нарезка немецкого текста на блоки для заучивания
 
-Предложение режется на смысловые фразы по 2–6 слов. В руках — **правило** (`RULE.md`),
-нарезчик, валидатор и MCP-сервер; все они используют одни и те же числа из
-`rule/config.json`.
+Предложение режется на смысловые фразы по 2–6 слов. **ppl = Pause Point Locator**
+(поиск точек паузы). В руках — **правило** (`RULE.md`), нарезчик, валидатор и
+MCP-сервер; все они используют одни и те же числа из `rule/config.json`.
 
 ## Быстрый старт (Windows x64)
 
 Нужны только **Windows x64** и **Windows PowerShell 5.1** (`powershell`, не `pwsh`;
-PowerShell 7.7 — опционально). Скачайте установщик и хеш из **одного** релиза,
-явно сверьте SHA256 и запустите — без `-Json`, чтобы видеть прогресс:
+PowerShell 7.7 — опционально).
+
+### 1. Скачать и проверить — установка не запускается
+
+Скопируйте блок целиком, вставьте в PowerShell и нажмите Enter. Если последняя
+строка останется в приглашении `PS>`, нажмите Enter ещё раз: она ничего не устанавливает.
 
 ```powershell
-$base = "https://github.com/ppogrebnoj/stanza-german-ppl/releases/latest/download"
-curl.exe -s -L --retry 4 --retry-all-errors --retry-delay 2 -o bootstrap.ps1 "$base/bootstrap.ps1"
-if ($LASTEXITCODE -ne 0) { throw "bootstrap.ps1 download failed (curl $LASTEXITCODE)" }
-curl.exe -s -L --retry 4 --retry-all-errors --retry-delay 2 -o bootstrap.ps1.sha256 "$base/bootstrap.ps1.sha256"
-if ($LASTEXITCODE -ne 0) { throw "bootstrap.ps1.sha256 download failed (curl $LASTEXITCODE)" }
-$want = ((Get-Content .\bootstrap.ps1.sha256 -Raw).Trim() -split '\s+')[0].ToLowerInvariant()
-$got = (Get-FileHash .\bootstrap.ps1 -Algorithm SHA256).Hash.ToLowerInvariant()
-if ($got -ne $want) { throw "SHA256 mismatch: $got != $want" }
-powershell -NoProfile -ExecutionPolicy Bypass -File .\bootstrap.ps1 -Yes
+$b = "https://github.com/ppogrebnoj/chunk-cutter-ppl-de/releases/latest/download"
+curl.exe -fsSL --retry 4 --retry-all-errors -o bootstrap.ps1 "$b/bootstrap.ps1"
+curl.exe -fsSL --retry 4 --retry-all-errors -o bootstrap.ps1.sha256 "$b/bootstrap.ps1.sha256"
+if ($LASTEXITCODE) { throw 'download failed' }
+if ((Get-FileHash .\bootstrap.ps1 -Algorithm SHA256).Hash.ToLowerInvariant() -ne ((Get-Content .\bootstrap.ps1.sha256 -Raw).Trim() -split '\s+')[0].ToLowerInvariant()) { throw 'SHA256 mismatch' } else { 'SHA256 OK - можно запускать' }
 ```
 
-В консоли видны шаги `n/11`, имя и объём загрузки, ETA. Каталог проекта задаётся
-`-ProjectDir "D:\stanza"` (по умолчанию `%LOCALAPPDATA%\stanza-german-ppl\app`).
-Всё остальное — `installer/INSTALL.md`.
+### 2. Запустить
+
+Вставьте **одну** строку, при желании поправьте путь и нажмите Enter. До нажатия
+установка не начинается, поэтому путь можно редактировать стрелками, `Home`/`End`.
+
+```powershell
+powershell -NoP -Exec Bypass -File .\bootstrap.ps1 -Yes
+```
+
+С другим каталогом (например, на диске D:) — используйте **вместо** предыдущей строки:
+
+```powershell
+powershell -NoP -Exec Bypass -File .\bootstrap.ps1 -Yes -ProjectDir "D:\chunk-cutter-ppl-de"
+```
+
+По умолчанию проект ставится в `%USERPROFILE%\chunk-cutter-ppl-de`. В консоли видны
+шаги `n/11`, имя и объём загрузки, ETA. Всё остальное — `installer/INSTALL.md`.
+
+### 3. Что делать после установки
+
+Установщик печатает итог: каталог проекта, Python, модели, `mcp-snippet.json` и
+отчёт. Поддерживаемый агент — **Pi**, других пока нет. Правило копировать не нужно:
+сервер сам находит `RULE.md`.
+
+1. Откройте `%USERPROFILE%\.pi\agent\mcp.json` (если файла нет — создайте).
+2. Скопируйте из `<каталог проекта>\mcp-snippet.json` запись `chunk-cutter-ppl-de` внутрь `mcpServers`.
+3. Перезапустите Pi и проверьте запросом: «Разбей на блоки: Ich habe gestern in Berlin gearbeitet.»
+
+Установщик **не** меняет конфиг Pi. Если сервер не виден:
+
+```powershell
+.\python.cmd scripts\run_checks.py --check mcp --json
+.\python.cmd scripts\run_checks.py --check mcp_probe --json
+```
 
 ## Документы
 

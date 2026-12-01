@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 function Invoke-Step_deps {
     param([object]$Ctx)
     $py = Join-Path $Ctx.Root '.venv\Scripts\python.exe'
@@ -27,10 +27,13 @@ function Invoke-Step_deps {
     # -Resume -Steps deps always reinstalls from lock; idempotent by design.
     Remove-LockInstalledMarker -ArtifactDir $Ctx.ArtifactDir
     $lock = Join-Path $Ctx.Root 'installer\requirements.lock'
-    $null = & $py -m pip install --only-binary=:all: --retries $Ctx.Retries --timeout 60 -r $lock 2>&1
-    $rc = $LASTEXITCODE
+    $pipArgs = @('-m', 'pip', 'install', '--only-binary=:all:', '--retries', "$($Ctx.Retries)", '--timeout', '60', '-r', $lock)
+    $run = Invoke-ObservedProcess -FilePath $py -ArgumentList $pipArgs -Step 'deps' `
+        -Sub 'pip install (requirements.lock)' -ArtifactDir $Ctx.ArtifactDir `
+        -PulseMsg 'установка пакетов…'
+    $rc = $run.rc
     if ($rc -ne 0) {
-        return New-StepResult -Id 'deps' -Status FAIL -Rc 3 -Retryable $true -Detail "pip install rc=$rc" -NextCmd 'bootstrap.ps1 -Resume -Steps deps' -Warnings $warn
+        return New-StepResult -Id 'deps' -Status FAIL -Rc 3 -Retryable $true -Detail "pip install rc=$rc (see $($run.stderr))" -NextCmd 'bootstrap.ps1 -Resume -Steps deps' -Warnings $warn
     }
     Set-LockInstalledMarker -ArtifactDir $Ctx.ArtifactDir
 

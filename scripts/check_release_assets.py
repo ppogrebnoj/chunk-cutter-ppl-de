@@ -6,15 +6,15 @@
 source.zip собран до PR #15-#30. Проверяет через GitHub API (gh):
 
 1. `bootstrap.ps1.sha256` совпадает с локальным `bootstrap.ps1`;
-2. latest release == версия из MCP-stanza-german/version.json;
+2. latest release == версия из MCP-chunk-cutter-ppl-de/version.json;
 3. ассет `bootstrap.ps1` в релизе имеет тот же SHA256, что и в master;
 4. digest ассета `bootstrap.ps1.sha256` совпадает с локальным файлом;
 5. `bootstrap.ps1` в теге релиза совпадает с master;
-6. ассет `stanza-german-ppl-source.zip` присутствует;
+6. ассет `chunk-cutter-ppl-de-source.zip` присутствует;
 7. `RELEASE_BODY.md` опубликован ассетом;
 8. хеш bootstrap в теле релиза == digest ассета (без захардкоженного старого хеша);
 9. тело релиза не содержит удалённый код `6`, коды совпадают с docs/flags.json;
-10. сниппет в теле релиза копируем: `$base`, две загрузки, проверка SHA256.
+10. сниппет в теле релиза копируем: `$b`/`$base`, две загрузки, проверка SHA256.
 
 Выход: 0 -- всё совпадает, 1 -- рассинхрон (нужно опубликовать
 новый релиз из master), 2 -- нет gh/сети/ошибка API.
@@ -32,7 +32,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-VERSION_JSON = ROOT / "MCP-stanza-german" / "version.json"
+VERSION_JSON = ROOT / "MCP-chunk-cutter-ppl-de" / "version.json"
 
 
 def gh_json(args: list[str], attempts: int = 3) -> dict:
@@ -76,7 +76,7 @@ def repo_slug() -> str:
     m = re.search(r"github\.com[:/](.+?)(?:\.git)?$", url)
     if m:
         return m.group(1)
-    return "ppogrebnoj/stanza-german-ppl"
+    return "ppogrebnoj/chunk-cutter-ppl-de"
 
 
 def main() -> int:
@@ -130,7 +130,7 @@ def main() -> int:
     else:
         check(False, "release bootstrap.ps1.sha256 asset exists", "ассет отсутствует")
 
-    check("stanza-german-ppl-source.zip" in assets, "source.zip asset exists")
+    check("chunk-cutter-ppl-de-source.zip" in assets, "source.zip asset exists")
     check("RELEASE_BODY.md" in assets, "RELEASE_BODY.md asset exists")
 
     # Тело релиза обязано быть сгенерировано из фактов, а не из старого шаблона.
@@ -156,7 +156,7 @@ def main() -> int:
           f"missing={missing_codes}")
 
     snippet_ok = (
-        "$base = " in body
+        re.search(r"\$b(?:ase)?\s*=\s*", body) is not None
         and re.search(r"curl\.exe[^\n]*-o bootstrap\.ps1\b", body) is not None
         and re.search(r"curl\.exe[^\n]*-o bootstrap\.ps1\.sha256", body) is not None
         and "Get-FileHash" in body

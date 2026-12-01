@@ -163,7 +163,7 @@ def main() -> int:
     if dest.resolve() != default.resolve():
         print("\nкаталог нестандартный — пропишите его как переменную окружения:")
         print(f"  STANZA_RESOURCES_DIR={dest}")
-        print("  (в mcp.json -> env сервера stanza-german, и для doctor/smoke)")
+        print("  (в mcp.json -> env сервера chunk-cutter-ppl-de, и для doctor/smoke)")
 
     if a.check:
         sets = P.SETS_DIR / "corpus52.jsonl"

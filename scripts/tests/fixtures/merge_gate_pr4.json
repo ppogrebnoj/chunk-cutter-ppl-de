@@ -3,7 +3,7 @@
   "repository": {
    "pullRequest": {
     "number": 4,
-    "url": "https://github.com/ppogrebnoj/stanza-german-ppl/pull/4",
+    "url": "https://github.com/ppogrebnoj/chunk-cutter-ppl-de/pull/4",
     "state": "MERGED",
     "isDraft": false,
     "merged": true,
@@ -25,7 +25,7 @@
         "conclusion": "SUCCESS",
         "startedAt": "2026-11-25T14:22:32Z",
         "completedAt": "2026-11-25T14:23:12Z",
-        "detailsUrl": "https://github.com/ppogrebnoj/stanza-german-ppl/actions/runs/45633346827/job/139272143646",
+        "detailsUrl": "https://github.com/ppogrebnoj/chunk-cutter-ppl-de/actions/runs/45633346827/job/139272143646",
         "checkSuite": {
          "commit": {
           "oid": "c500de60bbeb50e041d3840b08ded2754d78b6e7"
@@ -47,7 +47,7 @@
         "conclusion": "SUCCESS",
         "startedAt": "2026-11-25T14:22:17Z",
         "completedAt": "2026-11-25T14:22:55Z",
-        "detailsUrl": "https://github.com/ppogrebnoj/stanza-german-ppl/actions/runs/45633300829/job/139271981142",
+        "detailsUrl": "https://github.com/ppogrebnoj/chunk-cutter-ppl-de/actions/runs/45633300829/job/139271981142",
         "checkSuite": {
          "commit": {
           "oid": "c500de60bbeb50e041d3840b08ded2754d78b6e7"
@@ -69,7 +69,7 @@
         "conclusion": "SUCCESS",
         "startedAt": "2026-11-25T14:22:48Z",
         "completedAt": "2026-11-25T14:22:53Z",
-        "detailsUrl": "https://github.com/ppogrebnoj/stanza-german-ppl/actions/runs/45633347190/job/139272317226",
+        "detailsUrl": "https://github.com/ppogrebnoj/chunk-cutter-ppl-de/actions/runs/45633347190/job/139272317226",
         "checkSuite": {
          "commit": {
           "oid": "c500de60bbeb50e041d3840b08ded2754d78b6e7"
@@ -91,7 +91,7 @@
         "conclusion": "SUCCESS",
         "startedAt": "2026-11-25T14:22:17Z",
         "completedAt": "2026-11-25T14:22:24Z",
-        "detailsUrl": "https://github.com/ppogrebnoj/stanza-german-ppl/actions/runs/45633300682/job/139271982852",
+        "detailsUrl": "https://github.com/ppogrebnoj/chunk-cutter-ppl-de/actions/runs/45633300682/job/139271982852",
         "checkSuite": {
          "commit": {
           "oid": "c500de60bbeb50e041d3840b08ded2754d78b6e7"
@@ -113,7 +113,7 @@
         "conclusion": "CANCELLED",
         "startedAt": "2026-11-25T14:22:17Z",
         "completedAt": "2026-11-25T14:22:31Z",
-        "detailsUrl": "https://github.com/ppogrebnoj/stanza-german-ppl/actions/runs/45633300682/job/139271982570",
+        "detailsUrl": "https://github.com/ppogrebnoj/chunk-cutter-ppl-de/actions/runs/45633300682/job/139271982570",
         "checkSuite": {
          "commit": {
           "oid": "c500de60bbeb50e041d3840b08ded2754d78b6e7"
@@ -135,7 +135,7 @@
         "conclusion": "SUCCESS",
         "startedAt": "2026-11-25T14:22:48Z",
         "completedAt": "2026-11-25T14:23:01Z",
-        "detailsUrl": "https://github.com/ppogrebnoj/stanza-german-ppl/actions/runs/45633347190/job/139272317924",
+        "detailsUrl": "https://github.com/ppogrebnoj/chunk-cutter-ppl-de/actions/runs/45633347190/job/139272317924",
         "checkSuite": {
          "commit": {
           "oid": "c500de60bbeb50e041d3840b08ded2754d78b6e7"
@@ -157,7 +157,7 @@
         "conclusion": "CANCELLED",
         "startedAt": "2026-11-25T14:22:17Z",
         "completedAt": "2026-11-25T14:22:45Z",
-        "detailsUrl": "https://github.com/ppogrebnoj/stanza-german-ppl/actions/runs/45633300682/job/139271982116",
+        "detailsUrl": "https://github.com/ppogrebnoj/chunk-cutter-ppl-de/actions/runs/45633300682/job/139271982116",
         "checkSuite": {
          "commit": {
           "oid": "c500de60bbeb50e041d3840b08ded2754d78b6e7"
@@ -179,7 +179,7 @@
         "conclusion": "SUCCESS",
         "startedAt": "2026-11-25T14:22:48Z",
         "completedAt": "2026-11-25T14:27:16Z",
-        "detailsUrl": "https://github.com/ppogrebnoj/stanza-german-ppl/actions/runs/45633347190/job/139272317823",
+        "detailsUrl": "https://github.com/ppogrebnoj/chunk-cutter-ppl-de/actions/runs/45633347190/job/139272317823",
         "checkSuite": {
          "commit": {
           "oid": "c500de60bbeb50e041d3840b08ded2754d78b6e7"
@@ -201,7 +201,7 @@
         "conclusion": "CANCELLED",
         "startedAt": "2026-11-25T14:22:17Z",
         "completedAt": "2026-11-25T14:22:34Z",
-        "detailsUrl": "https://github.com/ppogrebnoj/stanza-german-ppl/actions/runs/45633300682/job/139271982619",
+        "detailsUrl": "https://github.com/ppogrebnoj/chunk-cutter-ppl-de/actions/runs/45633300682/job/139271982619",
         "checkSuite": {
          "commit": {
           "oid": "c500de60bbeb50e041d3840b08ded2754d78b6e7"
@@ -223,7 +223,7 @@
         "conclusion": "SUCCESS",
         "startedAt": "2026-11-25T14:22:48Z",
         "completedAt": "2026-11-25T14:23:45Z",
-        "detailsUrl": "https://github.com/ppogrebnoj/stanza-german-ppl/actions/runs/45633347190/job/139272318084",
+        "detailsUrl": "https://github.com/ppogrebnoj/chunk-cutter-ppl-de/actions/runs/45633347190/job/139272318084",
         "checkSuite": {
          "commit": {
           "oid": "c500de60bbeb50e041d3840b08ded2754d78b6e7"

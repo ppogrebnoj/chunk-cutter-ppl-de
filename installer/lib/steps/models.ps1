@@ -52,16 +52,21 @@ function Invoke-Step_models {
         }
 
         $code = "import stanza; stanza.download('de', processors='$wanted', verbose=False, download_json=False)"
-        $out = @()
+        $run = $null
         $rc = -1
         for ($attempt = 1; $attempt -le 3; $attempt++) {
-            $out = @(& $py -c $code 2>&1)
-            $rc = $LASTEXITCODE
+            $run = Invoke-ObservedProcess -FilePath $py -ArgumentList @('-c', $code) -Step 'models' `
+                -Sub "stanza.download de ($wanted)" -ArtifactDir $Ctx.ArtifactDir `
+                -PulseMsg 'загрузка моделей Stanza…' -TickMs 500
+            $rc = $run.rc
             if ($rc -eq 0) { break }
             if ($attempt -lt 3) { Start-Sleep -Seconds (3 * $attempt) }
         }
         if ($rc -ne 0) {
-            $tail = (@($out | Select-Object -Last 8) -join ' | ')
+            $tail = ''
+            if (Test-Path -LiteralPath $run.stderr) {
+                $tail = (@(Get-Content -LiteralPath $run.stderr -Tail 8) -join ' | ')
+            }
             return New-StepResult -Id 'models' -Status FAIL -Rc 3 -Retryable $true -Detail "stanza.download rc=$rc ($wanted): $tail" -NextCmd 'bootstrap.ps1 -Resume -Steps models' -Warnings $warn
         }
         if (Test-Path -LiteralPath $runner) {

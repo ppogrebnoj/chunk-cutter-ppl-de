@@ -2,9 +2,9 @@
 <#
     release.ps1 — сборка ассетов релиза установки (вызывается CI по тегу v*).
 
-    Версия берётся из MCP-stanza-german/version.json (единственный источник):
+    Версия берётся из MCP-chunk-cutter-ppl-de/version.json (единственный источник):
         "server_version": "4.0.6"  ->  тег v4.0.6
-    Ассеты: bootstrap.ps1(.sha256), stanza-german-ppl-source.zip(.sha256)
+    Ассеты: bootstrap.ps1(.sha256), chunk-cutter-ppl-de-source.zip(.sha256)
     и RELEASE_BODY.md (одновременно --notes-file и плоский ассет).
     Хеши и коды выхода в теле релиза НЕ захардкожены: они читаются из
     .sha256-файлов и docs/flags.json. Хеш в README не публикуется.
@@ -24,8 +24,8 @@ $utf8 = New-Object System.Text.UTF8Encoding($false)
 function Get-Sha { param([string]$Path) (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant() }
 function Get-ProjectVersion {
     param([string]$ProjectRoot)
-    $vjson = Join-Path $ProjectRoot 'MCP-stanza-german\version.json'
-    if (-not (Test-Path -LiteralPath $vjson)) { throw 'нет MCP-stanza-german/version.json — неоткуда взять версию' }
+    $vjson = Join-Path $ProjectRoot 'MCP-chunk-cutter-ppl-de\version.json'
+    if (-not (Test-Path -LiteralPath $vjson)) { throw 'нет MCP-chunk-cutter-ppl-de/version.json — неоткуда взять версию' }
     try { $data = [IO.File]::ReadAllText($vjson, $utf8) | ConvertFrom-Json } catch { throw "version.json не парсится: $_" }
     $version = [string]$data.server_version
     if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "version.json: некорректная версия '$version'" }
@@ -57,7 +57,7 @@ $skip = @('.git', '.tmp', '.venv', '.stanza', '__pycache__')
 Get-ChildItem -LiteralPath $Root -Force | Where-Object { $skip -notcontains $_.Name } | ForEach-Object {
     Copy-Item -LiteralPath $_.FullName -Destination $stage -Recurse -Force
 }
-$zip = Join-Path $OutDir 'stanza-german-ppl-source.zip'
+$zip = Join-Path $OutDir 'chunk-cutter-ppl-de-source.zip'
 if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
 # Не Compress-Archive: он не ставит флаг UTF-8 у имён внутри архива, и кириллица
 # распаковывается как «ð+ÐÇð¦ð¦ð©ð+ð¥» вместо «правило». CreateFromDirectory с явным
@@ -69,7 +69,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
     $false,
     (New-Object System.Text.UTF8Encoding($false)))
 $zsumComputed = Get-Sha $zip
-[IO.File]::WriteAllText("$zip.sha256", "$zsumComputed  stanza-german-ppl-source.zip`n", $utf8)
+[IO.File]::WriteAllText("$zip.sha256", "$zsumComputed  chunk-cutter-ppl-de-source.zip`n", $utf8)
 $zsum = (((Get-Content -LiteralPath "$zip.sha256" -Raw -Encoding ASCII) -split '\s+')[0]).ToLowerInvariant()
 if ($zsum -ne $zsumComputed) { throw "source.zip.sha256 не совпадает с архивом: $zsum != $zsumComputed" }
 
@@ -83,28 +83,34 @@ if (-not $codes) { throw 'docs/flags.json: пустые exit_codes' }
 
 # Одинарный here-string: $base/$want/$got остаются буквальными в сниппете.
 $template = @'
-# stanza-german-ppl __VERSION__ — установка (тег __TAG__)
+# chunk-cutter-ppl-de __VERSION__ — установка (тег __TAG__)
 
-Версия взята из MCP-stanza-german/version.json. Хеши ниже прочитаны из ассетов этого релиза.
+Версия взята из MCP-chunk-cutter-ppl-de/version.json. Хеши ниже прочитаны из ассетов этого релиза.
 
 SHA256 bootstrap.ps1: __SUM__
-SHA256 stanza-german-ppl-source.zip: __ZSUM__
+SHA256 chunk-cutter-ppl-de-source.zip: __ZSUM__
+
+### 1. Скачать и проверить — установка не запускается
 
 ```powershell
-$base = "https://github.com/ppogrebnoj/stanza-german-ppl/releases/latest/download"
-curl.exe -s -L --retry 4 --retry-all-errors --retry-delay 2 -o bootstrap.ps1 "$base/bootstrap.ps1"
-if ($LASTEXITCODE -ne 0) { throw "bootstrap.ps1 download failed (curl $LASTEXITCODE)" }
-curl.exe -s -L --retry 4 --retry-all-errors --retry-delay 2 -o bootstrap.ps1.sha256 "$base/bootstrap.ps1.sha256"
-if ($LASTEXITCODE -ne 0) { throw "bootstrap.ps1.sha256 download failed (curl $LASTEXITCODE)" }
-$want = ((Get-Content .\bootstrap.ps1.sha256 -Raw).Trim() -split '\s+')[0].ToLowerInvariant()
-$got = (Get-FileHash .\bootstrap.ps1 -Algorithm SHA256).Hash.ToLowerInvariant()
-if ($got -ne $want) { throw "SHA256 mismatch: $got != $want" }
-powershell -NoProfile -ExecutionPolicy Bypass -File .\bootstrap.ps1 -Yes
+$b = "https://github.com/ppogrebnoj/chunk-cutter-ppl-de/releases/latest/download"
+curl.exe -fsSL --retry 4 --retry-all-errors -o bootstrap.ps1 "$b/bootstrap.ps1"
+curl.exe -fsSL --retry 4 --retry-all-errors -o bootstrap.ps1.sha256 "$b/bootstrap.ps1.sha256"
+if ($LASTEXITCODE) { throw 'download failed' }
+if ((Get-FileHash .\bootstrap.ps1 -Algorithm SHA256).Hash.ToLowerInvariant() -ne ((Get-Content .\bootstrap.ps1.sha256 -Raw).Trim() -split '\s+')[0].ToLowerInvariant()) { throw 'SHA256 mismatch' } else { 'SHA256 OK' }
 ```
+
+### 2. Вставить одну строку, при желании поправить путь и нажать Enter
+
+```powershell
+powershell -NoP -Exec Bypass -File .\bootstrap.ps1 -Yes
+```
+
+Другой каталог: `powershell -NoP -Exec Bypass -File .\bootstrap.ps1 -Yes -ProjectDir "D:\chunk-cutter-ppl-de"`. По умолчанию `%USERPROFILE%\chunk-cutter-ppl-de`.
 
 Коды выхода (docs/flags.json): __CODES__.
 Агент: -Json, -ProgressJson, install-report.json, progress.ndjson.
-Без -Json в консоли видны шаги n/11, объём загрузки и ETA.
+Без -Json видны `[доставка n/8]`, `[n/11]`, объём загрузки, ETA и пульс долгих шагов.
 '@
 $body = $template.Replace('__VERSION__', $version).Replace('__TAG__', $Tag).
     Replace('__SUM__', $sum).Replace('__ZSUM__', $zsum).Replace('__CODES__', $codes)

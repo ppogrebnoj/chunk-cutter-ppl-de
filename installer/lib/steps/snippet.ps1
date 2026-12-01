@@ -8,10 +8,10 @@ function Invoke-Step_snippet {
     $resources = if ($Ctx.ModelsDir) { $Ctx.ModelsDir } else { Join-Path $Ctx.Root '.stanza\models' }
     $entry = [ordered]@{
         command = $py
-        args = @((Join-Path $Ctx.Root 'MCP-stanza-german\server.py'))
+        args = @((Join-Path $Ctx.Root 'MCP-chunk-cutter-ppl-de\server.py'))
         env = [ordered]@{ PYTHONUTF8 = '1'; STANZA_RESOURCES_DIR = $resources }
     }
-    $body = [pscustomobject]@{ mcpServers = [pscustomobject]@{ 'stanza-german' = $entry } } | ConvertTo-Json -Depth 6
+    $body = [pscustomobject]@{ mcpServers = [pscustomobject]@{ 'chunk-cutter-ppl-de' = $entry } } | ConvertTo-Json -Depth 6
     $path = Save-McpSnippet -ArtifactDir $Ctx.ArtifactDir -Root $Ctx.Root -Json $body
     return New-StepResult -Id 'snippet' -Status OK -Detail "mcp snippet written: $path (human registers it in MCP client)"
 }
