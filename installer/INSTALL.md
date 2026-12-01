@@ -62,10 +62,29 @@ pwsh -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'         # 7.7.0,
 
 Шаги `winget` и `powershell` дают `SKIP` — это ожидаемо и **не** меняет итоговый `code=0`.
 
-| Компонент | Проверить | Доустановить |
-|---|---|---|
-| winget (App Installer) | `winget --version` | `Start-Process "ms-windows-store://pdp/?productid=9NBLGGH4NNS1"`; либо `curl.exe -L -o "$env:TEMP\AppInstaller.msixbundle" https://aka.ms/getwinget` + `Add-AppxPackage -Path "$env:TEMP\AppInstaller.msixbundle"` |
-| PowerShell 7.7 | `pwsh -v` | portable ZIP по ссылке из §0: `curl.exe -L --retry 3 -o "$env:TEMP\ps77.zip" https://github.com/PowerShell/PowerShell/releases/download/v7.7.0/PowerShell-7.7.0-win-x64.zip`, затем `Expand-Archive` в `$env:LOCALAPPDATA\Programs\PowerShell\7.7.0` |
+**winget (App Installer).** Проверка: `winget --version`. Надёжный путь — Store:
+
+```powershell
+Start-Process "ms-windows-store://pdp/?productid=9NBLGGH4NNS1"
+```
+
+Или прямая загрузка и установка — вставьте **две строки** (не объединяйте их знаком `+`):
+
+```powershell
+curl.exe -fL --retry 4 --retry-all-errors --retry-delay 2 -o "$env:TEMP\AppInstaller.msixbundle" https://aka.ms/getwinget
+if ($LASTEXITCODE -eq 0) { Add-AppxPackage -Path "$env:TEMP\AppInstaller.msixbundle" }
+```
+
+Если `Add-AppxPackage` отказал из-за недостающих зависимостей, используйте Store-вариант выше.
+
+**PowerShell 7.7.** Проверка: `pwsh -v`. Portable ZIP без администратора:
+
+```powershell
+$d = "$env:LOCALAPPDATA\Programs\PowerShell\7.7.0"
+New-Item -ItemType Directory -Force $d | Out-Null
+curl.exe -fL --retry 4 --retry-all-errors --retry-delay 2 -o "$env:TEMP\ps77.zip" https://github.com/PowerShell/PowerShell/releases/download/v7.7.0/PowerShell-7.7.0-win-x64.zip
+if ($LASTEXITCODE -eq 0) { Expand-Archive "$env:TEMP\ps77.zip" -DestinationPath $d -Force; & "$d\pwsh.exe" -v }
+```
 
 `bootstrap.ps1` намеренно запускается из Windows PowerShell 5.1: иначе получается замкнутый круг «pwsh ставит pwsh». Команда из issue #12 с `pwsh` — устаревшая формулировка.
 
