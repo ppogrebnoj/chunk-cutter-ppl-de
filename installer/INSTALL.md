@@ -26,22 +26,25 @@ installer/lib/*          библиотеки и шаги (env, download, state,
 7.7 даёт `SKIP`, а не `FAIL`; рекомендованный режим для интерактивной работы и CI — PowerShell
 7.7+ (`pwsh`).
 
-Если нужен PowerShell 7.7, ставится из Windows PowerShell 5.1 без администратора и без
-перезагрузки:
+Если нужен PowerShell 7, ставьте **последнюю стабильную версию** без администратора и без
+перезагрузки. Вставьте одну строку в Windows PowerShell 5.1 и нажмите Enter:
 
 ```powershell
-curl.exe -L --retry 3 -o "$env:TEMP\ps77.msixbundle" https://github.com/PowerShell/PowerShell/releases/download/v7.7.0/PowerShell-7.7.0.msixbundle
-Add-AppxPackage -Path "$env:TEMP\ps77.msixbundle"
+$rel = Invoke-RestMethod -Uri "https://api.github.com/repos/PowerShell/PowerShell/releases/latest"; $asset = $rel.assets | Where-Object { $_.name -match '^PowerShell-.*\.msixbundle$' } | Select-Object -First 1; if (-not $asset) { throw 'msixbundle not found' }; curl.exe -fL --retry 4 --retry-all-errors --retry-delay 2 -o "$env:TEMP\ps-latest.msixbundle" $asset.browser_download_url; if ($LASTEXITCODE -ne 0) { throw "download failed: $LASTEXITCODE" }; Add-AppxPackage -Path "$env:TEMP\ps-latest.msixbundle"; pwsh -v
 ```
+
+`releases/latest` не включает preview; на момент написания это v7.7.0. MSIX ставится только для
+текущего пользователя, не поддерживает remoting и не даёт писать в `$PSHOME` — для нашего
+опционального интерактивного режима этого достаточно.
 
 Затем закрыть окно и открыть **PowerShell 7** из меню Пуск:
 
 ```powershell
-pwsh -v          # 7.7.0
+pwsh -v
 ```
 
-Если `Add-AppxPackage` отказал (нет App Installer / MSIX отключён) — portable ZIP, тоже без
-администратора:
+Если `Add-AppxPackage` отказал (нет App Installer / MSIX отключён) — зафиксированный portable
+ZIP 7.7.0, тоже без администратора:
 
 ```powershell
 $d = "$env:LOCALAPPDATA\Programs\PowerShell\7.7.0"
@@ -91,7 +94,7 @@ Install-PackageProvider -Name NuGet -Force -Scope CurrentUser | Out-Null; Instal
 
 Если PowerShell запросит доверие к PSGallery, сначала выполните `Set-PSRepository -Name PSGallery -InstallationPolicy Trusted`. Командлет делает запросы к GitHub API без токена (есть лимит), поэтому при частых прогонах задайте `GH_TOKEN`. Для автоматического чистого прогона этот путь не используется: winget опционален и `SKIP` не меняет `code=0`.
 
-**PowerShell 7.7.** Проверка: `pwsh -v`. Portable ZIP без администратора:
+**PowerShell 7.** Проверка: `pwsh -v`. По умолчанию — последняя стабильная версия через GitHub API, одна строка, см. §0; если MSIX не подошёл — portable ZIP 7.7.0 оттуда же:
 
 ```powershell
 $d = "$env:LOCALAPPDATA\Programs\PowerShell\7.7.0"
