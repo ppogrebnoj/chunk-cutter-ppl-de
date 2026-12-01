@@ -77,6 +77,20 @@ if ($LASTEXITCODE -eq 0) { Add-AppxPackage -Path "$env:TEMP\AppInstaller.msixbun
 
 Если `Add-AppxPackage` отказал из-за недостающих зависимостей, используйте Store-вариант выше.
 
+Ещё один вариант — **официальный PowerShell-путь Microsoft** через модуль `Microsoft.WinGet.Client`. Он описан в документации для Windows Sandbox и troubleshooting; Store-приложение не нужен: командлет сам качает bundle App Installer и зависимости с GitHub/`aka.ms`. Вставьте **одну строку** в PowerShell **от имени администратора** и нажмите Enter:
+
+```powershell
+Install-PackageProvider -Name NuGet -Force | Out-Null; Install-Module -Name Microsoft.WinGet.Client -Force -Repository PSGallery | Out-Null; Repair-WinGetPackageManager -AllUsers; winget --version
+```
+
+Без прав администратора (per-user) — тоже одна строка:
+
+```powershell
+Install-PackageProvider -Name NuGet -Force -Scope CurrentUser | Out-Null; Install-Module -Name Microsoft.WinGet.Client -Force -Repository PSGallery -Scope CurrentUser | Out-Null; Repair-WinGetPackageManager -Force -Latest; winget --version
+```
+
+Если PowerShell запросит доверие к PSGallery, сначала выполните `Set-PSRepository -Name PSGallery -InstallationPolicy Trusted`. Командлет делает запросы к GitHub API без токена (есть лимит), поэтому при частых прогонах задайте `GH_TOKEN`. Для автоматического чистого прогона этот путь не используется: winget опционален и `SKIP` не меняет `code=0`.
+
 **PowerShell 7.7.** Проверка: `pwsh -v`. Portable ZIP без администратора:
 
 ```powershell
