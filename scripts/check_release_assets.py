@@ -6,7 +6,9 @@
 source.zip собран до PR #15-#30. Проверяет через GitHub API (gh):
 
 1. `bootstrap.ps1.sha256` совпадает с локальным `bootstrap.ps1`;
-2. latest release == версия из MCP-chunk-cutter-ppl-de/version.json;
+2. latest release == версия из MCP-chunk-cutter-ppl-de/version.json
+   (публикация релиза отстаёт от пуша bump-коммита: ждём до --grace-seconds, за
+   пределами grace это настоящий рассинхрон — exit 1);
 3. ассет `bootstrap.ps1` в релизе имеет тот же SHA256, что и в master;
 4. digest ассета `bootstrap.ps1.sha256` совпадает с локальным файлом;
 5. `bootstrap.ps1` в теге релиза совпадает с master;
@@ -82,6 +84,9 @@ def repo_slug() -> str:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--repo", default=None, help="owner/repo; по умолчанию из git remote origin")
+    ap.add_argument("--grace-seconds", type=int, default=180,
+                    help="ждать публикации latest релиза (гонка с release.yml), сек")
+    ap.add_argument("--poll-seconds", type=int, default=20, help="интервал опроса в grace, сек")
     ap.add_argument("--json", action="store_true", help="машинный вывод")
     args = ap.parse_args()
 
@@ -101,19 +106,38 @@ def main() -> int:
           f"file={want_in_file} local={local_hash}")
 
     repo = args.repo or repo_slug()
-    try:
-        release = gh_json([f"repos/{repo}/releases/latest",
-                           "--jq", "{tag:.tag_name, body:.body, "
-                           "assets:[.assets[]|{name,digest,id}]}"])
-        tag = release.get("tag", "")
-        assets = {a["name"]: a for a in release.get("assets", [])}
-        body = release.get("body") or ""
-    except Exception as exc:  # gh/сеть
-        print(f"ERROR: gh api: {exc}", file=sys.stderr)
+    latest_args = [f"repos/{repo}/releases/latest",
+                   "--jq", "{tag:.tag_name, body:.body, "
+                   "assets:[.assets[]|{name,digest,id}]}"]
+    # Grace-поллинг: пуш bump-коммита/тега почти всегда опережает публикацию
+    # релиза в release.yml (гонка подтверждена на v4.1.2: прогон старта на за ~20 с
+    # до публикации). Если релиз публикуется — ждём; если latest реально старый и
+    # публикации нет — после grace это настоящий рассинхрон (exit 1).
+    deadline = time.monotonic() + max(0, args.grace_seconds)
+    attempt, last_reason, release = 1, "", None
+    while True:
+        try:
+            release = gh_json(latest_args, attempts=1)
+            if release.get("tag", "") == expected_tag:
+                break
+            last_reason = f"latest={release.get('tag')!r} expected={expected_tag!r}"
+        except Exception as exc:  # gh/сеть: релиз ещё не опубликован
+            last_reason = str(exc)
+        if time.monotonic() >= deadline:
+            break
+        print(f"release {expected_tag} is not latest yet ({last_reason}); "
+              f"retry in {max(1, args.poll_seconds)}s [attempt {attempt}]", file=sys.stderr)
+        time.sleep(max(1, args.poll_seconds))
+        attempt += 1
+    if release is None:
+        print(f"ERROR: gh api: {last_reason}", file=sys.stderr)
         return 2
+    tag = release.get("tag", "")
+    assets = {a["name"]: a for a in release.get("assets", [])}
+    body = release.get("body") or ""
 
     check(tag == expected_tag, "latest release == version.json",
-          f"latest={tag} expected={expected_tag}")
+          f"latest={tag} expected={expected_tag}" + (f" (после попытки {attempt})" if attempt > 1 else ""))
 
     rel_boot = assets.get("bootstrap.ps1", {})
     digest = (rel_boot.get("digest") or "").lower()
