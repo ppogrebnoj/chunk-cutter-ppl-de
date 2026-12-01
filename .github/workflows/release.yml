@@ -26,6 +26,7 @@ jobs:
           $ref = "${{ github.ref_name }}"
           if ($ref -like 'v*' -and $ref -ne $tag) { throw "тег $ref не совпадает с версией version.json ($tag)" }
           "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding ascii -Append
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding ascii -Append
 
       - name: Build release assets
         shell: powershell
@@ -47,6 +48,6 @@ jobs:
             (Join-Path $dir 'chunk-cutter-ppl-de-source.zip.sha256'),
             (Join-Path $dir 'RELEASE_BODY.md')
           )
-          gh release create $tag --title "Installer $tag" --notes-file (Join-Path $dir 'RELEASE_BODY.md') $assets
+          gh release create $tag --title "chunk-cutter-ppl-de ${{ steps.version.outputs.version }}" --notes-file (Join-Path $dir 'RELEASE_BODY.md') $assets
           if ($LASTEXITCODE -ne 0) { gh release upload $tag $assets --clobber }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
