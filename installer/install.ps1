@@ -60,7 +60,7 @@ function Show-FinalSummary {
     param([object]$Ctx, [object]$Final, [string]$Artifact)
     $ver = ''
     try {
-        $vj = Join-Path $Ctx.Root 'MCP-stanza-german\version.json'
+        $vj = Join-Path $Ctx.Root 'MCP-chunk-cutter-ppl-de\version.json'
         $ver = (Get-Content -LiteralPath $vj -Raw -Encoding UTF8 | ConvertFrom-Json).server_version
     } catch { }
     $resources = if ($Ctx.ModelsDir) { $Ctx.ModelsDir } else { Join-Path $Ctx.Root '.stanza\models' }
@@ -68,7 +68,7 @@ function Show-FinalSummary {
     $py = if (Test-Path -LiteralPath $venvPy) { $venvPy } elseif ($Ctx.PythonPath) { $Ctx.PythonPath } else { $venvPy }
     $head = if ($Final.ok) { '=== ГОТОВО' } else { "=== ИТОГ (code $($Final.code))" }
 
-    Say ($head + ': stanza-german-ppl ' + $ver + ' ===')
+    Say ($head + ': chunk-cutter-ppl-de ' + $ver + ' ===')
     Say ('Проект:          ' + $Ctx.Root)
     Say ('Python:          ' + $py)
     Say ('Модели Stanza:   ' + $resources + '  [tokenize,mwt,pos,lemma,depparse]')
@@ -79,7 +79,7 @@ function Show-FinalSummary {
     Say ''
     Say 'ДАЛЬШЕ (агент Pi):'
     Say '  1) откройте %USERPROFILE%\.pi\agent\mcp.json'
-    Say '  2) добавьте запись stanza-german из mcp-snippet.json'
+    Say '  2) добавьте запись chunk-cutter-ppl-de из mcp-snippet.json'
     Say '  3) перезапустите Pi: «Разбей на блоки: Ich habe gestern in Berlin gearbeitet.»'
     Say 'Подробнее: installer\INSTALL.md'
 }
@@ -122,7 +122,7 @@ if ($Check) {
             $snippet = Join-Path $Root 'mcp-snippet.json'
             $ok = $false
             if (Test-Path -LiteralPath $snippet) {
-                try { $ok = [bool]((Get-Content -LiteralPath $snippet -Raw -Encoding UTF8 | ConvertFrom-Json).mcpServers.'stanza-german') } catch { }
+                try { $ok = [bool]((Get-Content -LiteralPath $snippet -Raw -Encoding UTF8 | ConvertFrom-Json).mcpServers.'chunk-cutter-ppl-de') } catch { }
             }
             Emit ([pscustomobject]@{ code = $(if ($ok) { 0 } else { 2 }); ok = $ok; detail = "mcp-snippet.json: $ok" })
             exit $(if ($ok) { 0 } else { 2 })

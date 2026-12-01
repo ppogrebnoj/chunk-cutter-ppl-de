@@ -1,7 +1,7 @@
 # Установка и управление (Windows x64)
 
 Текущий контракт. Версия MCP-сервера и релиза берётся из
-`MCP-stanza-german/version.json` (сейчас `4.0.6`).
+`MCP-chunk-cutter-ppl-de/version.json` (сейчас `4.1.0`).
 
 Этот файл, `requirements.txt` и `requirements.lock` лежат в `installer/`.
 `bootstrap.ps1.sha256` лежит рядом с `bootstrap.ps1` в корне; в релизе он публикуется
@@ -78,7 +78,7 @@ pwsh -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'         # 7.7.0,
 **Шаг 1 — скачать и сверить, установка не запускается:**
 
 ```powershell
-$b = "https://github.com/ppogrebnoj/stanza-german-ppl/releases/latest/download"
+$b = "https://github.com/ppogrebnoj/chunk-cutter-ppl-de/releases/latest/download"
 curl.exe -fsSL --retry 4 --retry-all-errors -o bootstrap.ps1 "$b/bootstrap.ps1"
 curl.exe -fsSL --retry 4 --retry-all-errors -o bootstrap.ps1.sha256 "$b/bootstrap.ps1.sha256"
 if ($LASTEXITCODE) { throw 'download failed' }
@@ -112,7 +112,7 @@ powershell -NoP -Exec Bypass -File .\bootstrap.ps1 -Yes -ProjectDir "D:\chunk-cu
 2. standalone-ветка (нет локального `installer\`) берёт `installer\lib\flags.ps1` **и** `docs\flags.json`
    из **своего тега** релиза, а не из `master`, с `--retry-all-errors`; отказ любой загрузки —
    `5/DELIVERY` с именем файла и причиной curl, повтор — той же командой;
-3. скачивает `stanza-german-ppl-source.zip` из `releases/latest/download`, проверяет `SHA256`
+3. скачивает `chunk-cutter-ppl-de-source.zip` из `releases/latest/download`, проверяет `SHA256`
    и распаковывает каталог с `installer\install.ps1` (`-Path` с `*`; `-LiteralPath` тут не работает);
 4. winget опционален: нет App Installer → шаг даёт `SKIP`, а не `FAIL rc=3`;
 5. вызывает `install.ps1`, передавая параметры вызова без изменений (для полного прогона сам
@@ -285,7 +285,7 @@ Range GET по фактическим ассетам. Обрывы TLS (`10054`,
 ## 5. MCP и приёмка
 
 Установщик создаёт `mcp-snippet.json` (UTF-8 без BOM, кириллица в `\uXXXX`, абсолютные
-пути) с записью `stanza-german` и `env: { PYTHONUTF8: "1", STANZA_RESOURCES_DIR: <путь> }`.
+пути) с записью `chunk-cutter-ppl-de` и `env: { PYTHONUTF8: "1", STANZA_RESOURCES_DIR: <путь> }`.
 `RULE_ROOT` сервер определяет сам. Конфиг MCP-клиента установщик не пишет: человек
 добавляет запись из сниппета и перезапускает клиент. Если сервер не видит правило, он
 пишет в журнал причину и фактический `RULE_ROOT`, а каждый ответ инструмента содержит
@@ -334,7 +334,7 @@ Range GET по фактическим ассетам. Обрывы TLS (`10054`,
 переключается на публичный REST API (`GH_TOKEN`/`GITHUB_TOKEN` — опционально):
 
 ```powershell
-.\.venv\Scripts\python.exe scripts\merge_gate.py --pr <номер> --repo ppogrebnoj/stanza-german-ppl --explain
+.\.venv\Scripts\python.exe scripts\merge_gate.py --pr <номер> --repo ppogrebnoj/chunk-cutter-ppl-de --explain
 ```
 
 Вердикт `MERGE:all_checks_success` / `BLOCK` / `WAIT`; скрипт ничего не мержит.
@@ -343,7 +343,7 @@ Range GET по фактическим ассетам. Обрывы TLS (`10054`,
 
 ```powershell
 powershell -File scripts\tests\test-contract.ps1
-python -m compileall -q scripts rule bench MCP-stanza-german
+python -m compileall -q scripts rule bench MCP-chunk-cutter-ppl-de
 ```
 
 Контрактный тест проверяет: неизвестный параметр → код `4`, `-Check` не пишет файлы,
@@ -351,8 +351,8 @@ python -m compileall -q scripts rule bench MCP-stanza-german
 `SKIP`, нормализация архитектуры работает.
 
 Версию релиза задаёт `installer/install_tools/release.ps1` из первого заголовка
-`MCP-stanza-german/version.json`: тег `v<версия>`, ассеты `bootstrap.ps1`,
-`bootstrap.ps1.sha256`, `stanza-german-ppl-source.zip(.sha256)`.
+`MCP-chunk-cutter-ppl-de/version.json`: тег `v<версия>`, ассеты `bootstrap.ps1`,
+`bootstrap.ps1.sha256`, `chunk-cutter-ppl-de-source.zip(.sha256)`.
 
 ## 8. Регулярная проверка обновлений (deps-watch)
 

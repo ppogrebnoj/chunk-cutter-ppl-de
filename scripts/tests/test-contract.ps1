@@ -170,7 +170,7 @@ function curl.exe {
     Write-Output 'curl: (22) simulated failure for docs/flags.json'
     $global:LASTEXITCODE = 22; return
   }
-  if ($FailSource -and $url -like '*stanza-german-ppl-source.zip') {
+  if ($FailSource -and $url -like '*chunk-cutter-ppl-de-source.zip') {
     Write-Output 'curl: (35) simulated failure for source.zip'
     $global:LASTEXITCODE = 35; return
   }
@@ -201,7 +201,7 @@ $r15 = Invoke-Ki $runner ($runnerArgs + @('-FailSource', '-Human'))
 $out15 = ($r15.lines -join "`n")
 Check-Ok ($r15.rc -eq 5 -and
           $out15 -match '\[[^]]+ 3/8\] project directory:' -and
-          $out15 -match '\[[^]]+ 4/8\] download stanza-german-ppl-source\.zip' -and
+          $out15 -match '\[[^]]+ 4/8\] download chunk-cutter-ppl-de-source\.zip' -and
           $out15 -match 'simulated failure for source\.zip') `
   'human progress shows delivery step n/8, target dir and curl reason' ("rc=$($r15.rc) out=" + ($out15 -replace "`n", ' | '))
 

@@ -35,7 +35,7 @@ MCP-сервер (stdio) для **синтаксического анализа 
 
 ```bat
 REM из корня проекта (путь к проекту любой)
-python MCP-stanza-german\server.py
+python MCP-chunk-cutter-ppl-de\server.py
 ```
 
 ## Подключение к MCP-клиенту
@@ -47,7 +47,7 @@ python MCP-stanza-german\server.py
   "mcpServers": {
     "stanza": {
       "command": "python",
-      "args": ["<PROJECT_ROOT>\\MCP-stanza-german\\server.py"]
+      "args": ["<PROJECT_ROOT>\\MCP-chunk-cutter-ppl-de\\server.py"]
     }
   }
 }
@@ -107,9 +107,9 @@ jagt die kleine Katze im Garten*» → клиент вызывает `parse_germ
 ```json
 {
   "mcpServers": {
-    "stanza-german": {
+    "chunk-cutter-ppl-de": {
       "command": "python",
-      "args": ["<PROJECT_ROOT>\\MCP-stanza-german\\server.py"],
+      "args": ["<PROJECT_ROOT>\\MCP-chunk-cutter-ppl-de\\server.py"],
       "env": { "RULE_ROOT": "<PROJECT_ROOT>\\rule", "PYTHONUTF8": "1" }
     }
   }

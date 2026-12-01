@@ -1,6 +1,6 @@
 ﻿#Requires -Version 5.1
 <#
-    inventory.ps1 — инвентаризация среды stanza-german-ppl (Этап −1; FR-13..FR-17, §Г плана,
+    inventory.ps1 — инвентаризация среды chunk-cutter-ppl-de (Этап −1; FR-13..FR-17, §Г плана,
     раздел «scripts/inventory.ps1» CONTRACT.md).
 
     ТОЛЬКО ЧТЕНИЕ: ничего не устанавливает, не правит реестр, не создаёт файлов (кроме явного -Log).
@@ -197,7 +197,7 @@ function Format-InvText {
     $blocking = @($items | Where-Object { $_.need -eq "required" -and @("MISSING","WRONG","BASE_ONLY","LOW","PARTIAL","UNKNOWN") -contains $_.status })
     $L.Add("")
     $L.Add(("=" * 110))
-    $L.Add("ИНВЕНТАРИЗАЦИЯ СРЕДЫ stanza-german-ppl" + $(if ($RequiredOnly) { " (только required)" } else { "" }))
+    $L.Add("ИНВЕНТАРИЗАЦИЯ СРЕДЫ chunk-cutter-ppl-de" + $(if ($RequiredOnly) { " (только required)" } else { "" }))
     $L.Add(("=" * 110))
     $L.Add(("{0,-15} {1,-9} {2,-13} {3,-22} {4}" -f "ИМЯ", "НУЖНО", "СТАТУС", "ВЕРСИЯ", "ПУТЬ"))
     $L.Add(("-" * 110))
@@ -655,9 +655,9 @@ function Get-Inventory {
         )
         $found = @(); foreach ($p in $mcpPaths) { if (Test-Path -LiteralPath $p) { $found += $p } }
         if ($found.Count -gt 0) {
-            Add-InvItem "mcp_client" "optional" "OK" "" ($found -join "; ") "" "конфиг найден; запись stanza-german скрипт не пишет — только подсказка"
+            Add-InvItem "mcp_client" "optional" "OK" "" ($found -join "; ") "" "конфиг найден; запись chunk-cutter-ppl-de скрипт не пишет — только подсказка"
         } else {
-            Add-InvItem "mcp_client" "optional" "MISSING" "" "" "создать/дополнить mcp.json клиента (образец: MCP-stanza-german\mcp.json.example) и перезапустить клиент — конфиг скрипт не пишет" ("ни одного клиентского mcp.json; проверены: " + ($mcpPaths -join "; "))
+            Add-InvItem "mcp_client" "optional" "MISSING" "" "" "создать/дополнить mcp.json клиента (образец: MCP-chunk-cutter-ppl-de\mcp.json.example) и перезапустить клиент — конфиг скрипт не пишет" ("ни одного клиентского mcp.json; проверены: " + ($mcpPaths -join "; "))
         }
 
         # ---------------------------------------------------------------- venv проекта
@@ -747,7 +747,7 @@ function Get-Inventory {
 # ------------------------------------------------------------------ точка входа файла
 
 function Write-InvUsage {
-    [Console]::Out.WriteLine("inventory.ps1 — инвентаризация среды stanza-german-ppl (только чтение)")
+    [Console]::Out.WriteLine("inventory.ps1 — инвентаризация среды chunk-cutter-ppl-de (только чтение)")
     [Console]::Out.WriteLine("  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\inventory.ps1 [-Json] [-NoNetwork] [-RequiredOnly] [-Log <path>]")
     [Console]::Out.WriteLine("  dot-source: . .\scripts\inventory.ps1  →  Get-Inventory [-Json] [-NoNetwork] [-RequiredOnly] [-Log <path>]")
     [Console]::Out.WriteLine("  коды: 0 — всё требуемое на месте; 2 — нужен человек; 4 — сломан запуск")

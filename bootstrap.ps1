@@ -16,16 +16,16 @@ param(
     [Parameter(ValueFromRemainingArguments = $true)][object[]]$Rest
 )
 $ErrorActionPreference = 'Continue'
-$Repo = 'ppogrebnoj/stanza-german-ppl'
+$Repo = 'ppogrebnoj/chunk-cutter-ppl-de'
 # Тег, которому принадлежит этот bootstrap: standalone-ветка берёт парсер флагов
 # из своего тега, а не из master (иначе релиз берёт флаги будущей версии).
-$ReleaseTag = 'v4.0.6'
+$ReleaseTag = 'v4.1.0'
 $ReleaseBase = "https://github.com/$Repo/releases/latest/download"
 # --retry-all-errors закрывает TLS-reset/10054, которые --retry не ловит.
 $CurlRetry = @('--retry', '4', '--retry-all-errors', '--retry-delay', '2',
                '--connect-timeout', '20', '-4', '--http1.1')
 $AppDir = Join-Path $env:USERPROFILE 'chunk-cutter-ppl-de'
-$Work = Join-Path $env:TEMP 'stanza-german-bootstrap'
+$Work = Join-Path $env:TEMP 'chunk-cutter-ppl-de-bootstrap'
 # Доставка — отдельный счётчик: установщик потом печатает свои [n/11].
 $TotalProgressSteps = 8
 # JSON-режим может понадобиться до парсинга: доставка флагов тоже обязана
@@ -130,17 +130,17 @@ if (-not (Test-Path -LiteralPath $entry)) {
 }
 if (-not (Test-Path -LiteralPath $entry)) {
     if (-not (Test-Path -LiteralPath $Work)) { New-Item -ItemType Directory -Force -Path $Work | Out-Null }
-    $zip = Join-Path $Work 'stanza-german-ppl-source.zip'
-    $sha = Join-Path $Work 'stanza-german-ppl-source.zip.sha256'
-    $dl = Invoke-Download -Step 4 -Label 'stanza-german-ppl-source.zip' -Url "$ReleaseBase/stanza-german-ppl-source.zip" -Out $zip
-    if (-not $dl.ok) { Emit-Broken 5 "delivery failed: stanza-german-ppl-source.zip (curl exit $($dl.rc): $($dl.reason)); retry the same command" $true }
-    $dl = Invoke-Download -Step 5 -Label 'stanza-german-ppl-source.zip.sha256' -Url "$ReleaseBase/stanza-german-ppl-source.zip.sha256" -Out $sha
-    if (-not $dl.ok) { Emit-Broken 5 "delivery failed: stanza-german-ppl-source.zip.sha256 (curl exit $($dl.rc): $($dl.reason)); retry the same command" $true }
-    if (-not (Test-Path -LiteralPath $sha)) { Emit-Broken 5 'delivery failed: stanza-german-ppl-source.zip.sha256 (missing); retry the same command' $true }
+    $zip = Join-Path $Work 'chunk-cutter-ppl-de-source.zip'
+    $sha = Join-Path $Work 'chunk-cutter-ppl-de-source.zip.sha256'
+    $dl = Invoke-Download -Step 4 -Label 'chunk-cutter-ppl-de-source.zip' -Url "$ReleaseBase/chunk-cutter-ppl-de-source.zip" -Out $zip
+    if (-not $dl.ok) { Emit-Broken 5 "delivery failed: chunk-cutter-ppl-de-source.zip (curl exit $($dl.rc): $($dl.reason)); retry the same command" $true }
+    $dl = Invoke-Download -Step 5 -Label 'chunk-cutter-ppl-de-source.zip.sha256' -Url "$ReleaseBase/chunk-cutter-ppl-de-source.zip.sha256" -Out $sha
+    if (-not $dl.ok) { Emit-Broken 5 "delivery failed: chunk-cutter-ppl-de-source.zip.sha256 (curl exit $($dl.rc): $($dl.reason)); retry the same command" $true }
+    if (-not (Test-Path -LiteralPath $sha)) { Emit-Broken 5 'delivery failed: chunk-cutter-ppl-de-source.zip.sha256 (missing); retry the same command' $true }
     Step-Note 6 'verify source SHA256 and unpack'
     $want = ((Get-Content -LiteralPath $sha -Raw -Encoding ASCII) -split '\s+')[0].ToLowerInvariant()
     $got = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-    if (-not $want) { Emit-Broken 5 'delivery failed: stanza-german-ppl-source.zip.sha256 (empty digest); retry the same command' $true }
+    if (-not $want) { Emit-Broken 5 'delivery failed: chunk-cutter-ppl-de-source.zip.sha256 (empty digest); retry the same command' $true }
     if ($want -ne $got) { Emit-Broken 5 "source SHA256 mismatch: $want != $got" }
     $stage = Join-Path $Work 'src'
     if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }

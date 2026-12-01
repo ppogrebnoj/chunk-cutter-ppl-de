@@ -2,7 +2,7 @@
 function Invoke-Step_workspace {
     param([object]$Ctx)
 
-    $need = @('install.ps1','bootstrap.ps1','installer\install.ps1','installer\requirements.lock','MCP-stanza-german\server.py')
+    $need = @('install.ps1','bootstrap.ps1','installer\install.ps1','installer\requirements.lock','MCP-chunk-cutter-ppl-de\server.py')
     $missing = @($need | Where-Object { -not (Test-Path -LiteralPath (Join-Path $Ctx.Root $_)) })
     if ($missing.Count -gt 0) {
         return New-StepResult -Id 'workspace' -Status BLOCK -Rc 2 -Detail "missing project files: $($missing -join ', ')" -NextCmd 'clone or unpack the project first'
@@ -32,7 +32,7 @@ function Invoke-Step_workspace {
     }
     $origin = @(& git -C $Ctx.Root remote get-url origin 2>$null)
     if ($LASTEXITCODE -ne 0 -or -not $origin -or -not "$($origin[0])".Trim()) {
-        $null = & git -C $Ctx.Root remote add origin https://github.com/ppogrebnoj/stanza-german-ppl.git 2>&1
+        $null = & git -C $Ctx.Root remote add origin https://github.com/ppogrebnoj/chunk-cutter-ppl-de.git 2>&1
         if ($LASTEXITCODE -ne 0) {
             return New-StepResult -Id 'workspace' -Status FAIL -Rc 1 -Detail 'git remote add failed' -Warnings $warnings
         }

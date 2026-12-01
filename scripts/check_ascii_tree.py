@@ -27,7 +27,7 @@ EXIT = {"OK": 0, "FAIL": 1, "ERROR": 2}
 CANONICAL = (
     "rule/", "data/", "RULE.md", "SPEC.md", "QUESTIONS.md",
     "installer/INSTALL.md", "docs/flags.json",
-    "MCP-stanza-german/mcp.json.example",
+    "MCP-chunk-cutter-ppl-de/mcp.json.example",
 )
 
 # Локальный мусор и генерируемые артефакты: не мешают разработчику, в CI их нет.

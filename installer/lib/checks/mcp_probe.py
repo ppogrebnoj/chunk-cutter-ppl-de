@@ -20,8 +20,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]   # installer/lib/checks -> корень проекта
-SERVER = ROOT / "MCP-stanza-german" / "server.py"
-LOG = ROOT / "MCP-stanza-german" / "server.log"
+SERVER = ROOT / "MCP-chunk-cutter-ppl-de" / "server.py"
+LOG = ROOT / "MCP-chunk-cutter-ppl-de" / "server.log"
 # Таймаут на ОДИН вызов инструмента. pipeline_info поднимает пайплайн Stanza (torch + stanza +
 # HF-кэш), и на сетевой/VMware-шаре это 65–135 с вместо ~6 с на локальном диске (installer/INSTALL.md §4).
 # Дефолт MCP-клиента для such вызова — секунды, поэтому проба падала с ExceptionGroup именно на

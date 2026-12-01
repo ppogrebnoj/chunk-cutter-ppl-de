@@ -1,4 +1,4 @@
-# Нарезка немецкого текста на блоки для заучивания
+# chunk-cutter-ppl-de — нарезка немецкого текста на блоки для заучивания
 
 Предложение режется на смысловые фразы по 2–6 слов. **ppl = Pause Point Locator**
 (поиск точек паузы). В руках — **правило** (`RULE.md`), нарезчик, валидатор и
@@ -15,7 +15,7 @@ PowerShell 7.7 — опционально).
 строка останется в приглашении `PS>`, нажмите Enter ещё раз: она ничего не устанавливает.
 
 ```powershell
-$b = "https://github.com/ppogrebnoj/stanza-german-ppl/releases/latest/download"
+$b = "https://github.com/ppogrebnoj/chunk-cutter-ppl-de/releases/latest/download"
 curl.exe -fsSL --retry 4 --retry-all-errors -o bootstrap.ps1 "$b/bootstrap.ps1"
 curl.exe -fsSL --retry 4 --retry-all-errors -o bootstrap.ps1.sha256 "$b/bootstrap.ps1.sha256"
 if ($LASTEXITCODE) { throw 'download failed' }
@@ -47,7 +47,7 @@ powershell -NoP -Exec Bypass -File .\bootstrap.ps1 -Yes -ProjectDir "D:\chunk-cu
 сервер сам находит `RULE.md`.
 
 1. Откройте `%USERPROFILE%\.pi\agent\mcp.json` (если файла нет — создайте).
-2. Скопируйте из `<каталог проекта>\mcp-snippet.json` запись `stanza-german` внутрь `mcpServers`.
+2. Скопируйте из `<каталог проекта>\mcp-snippet.json` запись `chunk-cutter-ppl-de` внутрь `mcpServers`.
 3. Перезапустите Pi и проверьте запросом: «Разбей на блоки: Ich habe gestern in Berlin gearbeitet.»
 
 Установщик **не** меняет конфиг Pi. Если сервер не виден:

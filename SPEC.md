@@ -50,7 +50,7 @@
 | нарезчик / валидатор | `rule/segment.py` / `rule/validator.py` |
 | числа правила | `rule/config.json` |
 | разметка и машинные наборы | `data/*.md`, `bench/sets/*.jsonl` |
-| MCP-сервер | `MCP-stanza-german/server.py` |
+| MCP-сервер | `MCP-chunk-cutter-ppl-de/server.py` |
 
 Все отслеживаемые пути — ASCII: кириллические имена искажались при распаковке архивов
 и мешали установщику найти `config.json`; контракт проверяет `scripts/check_ascii_tree.py`.

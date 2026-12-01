@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent          # корень проекта
 RULE_DIR = ROOT / "rule"
-MCP_DIR = ROOT / "MCP-stanza-german"
+MCP_DIR = ROOT / "MCP-chunk-cutter-ppl-de"
 SETS_DIR = ROOT / "bench" / "sets"
 DATA_DIR = ROOT / "data"
 REQUIRED_MINOR = 15                 # единственная поддерживаемая версия Python (эталон проекта)
