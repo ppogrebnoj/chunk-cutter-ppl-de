@@ -423,6 +423,18 @@ foreach ($l in $lines7b) {
 $uniq7b = @($spins7b | Select-Object -Unique)
 Check ('пульс: 8 событий progress после step_start (' + $lines7b.Count + ' строк)') (($lines7b.Count -eq 9) -and ($spins7b.Count -eq 8)) ("строк " + $lines7b.Count + ", спиннеров " + $spins7b.Count)
 Check ('пульс: все 4 символа |/-\') ($uniq7b.Count -eq 4) ('уникальных: ' + ($uniq7b -join ','))
+$body7c = @'
+$ErrorActionPreference = 'Continue'
+. $env:PI_MODULE
+Open-ProgressLog -Steps @('deps')
+Write-Step -Step 'deps' -State start
+Write-ProgressPulse -Step 'deps' -Sub 'pip install'
+Close-ProgressLog
+'@
+$r7c = Invoke-Child 'pulse-pretty' $body7c
+$hasSpin7c = @('|', '/', '-', '\') | Where-Object { $r7c.out.Contains($_) }
+Check 'pretty-пульс: нет «…%»' (-not $r7c.out.Contains('…%')) ($r7c.out -replace "`r", ' | ')
+Check 'pretty-пульс: есть спиннер' (@($hasSpin7c).Count -gt 0) ($r7c.out -replace "`r", ' | ')
 
 # ============================================================ 8. медленный диск Z:
 Section '8. Measure-DirSize на медленном диске Z: (VMware-шара), ~500 файлов'

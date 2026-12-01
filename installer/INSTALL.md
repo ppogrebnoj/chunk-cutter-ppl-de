@@ -1,7 +1,7 @@
 # Установка и управление (Windows x64)
 
 Текущий контракт. Версия MCP-сервера и релиза берётся из
-`MCP-chunk-cutter-ppl-de/version.json` (сейчас `4.1.0`).
+`MCP-chunk-cutter-ppl-de/version.json` (сейчас `4.1.1`).
 
 Этот файл, `requirements.txt` и `requirements.lock` лежат в `installer/`.
 `bootstrap.ps1.sha256` лежит рядом с `bootstrap.ps1` в корне; в релизе он публикуется
