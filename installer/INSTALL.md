@@ -58,36 +58,53 @@ powershell -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'   # 5.1.xx
 pwsh -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'         # 7.7.0, если установлен
 ```
 
-## 1. Установка одной командой
+### 0.1 Что пропущено на чистой машине и как доустановить
+
+Шаги `winget` и `powershell` дают `SKIP` — это ожидаемо и **не** меняет итоговый `code=0`.
+
+| Компонент | Проверить | Доустановить |
+|---|---|---|
+| winget (App Installer) | `winget --version` | `Start-Process "ms-windows-store://pdp/?productid=9NBLGGH4NNS1"`; либо `curl.exe -L -o "$env:TEMP\AppInstaller.msixbundle" https://aka.ms/getwinget` + `Add-AppxPackage -Path "$env:TEMP\AppInstaller.msixbundle"` |
+| PowerShell 7.7 | `pwsh -v` | portable ZIP по ссылке из §0: `curl.exe -L --retry 3 -o "$env:TEMP\ps77.zip" https://github.com/PowerShell/PowerShell/releases/download/v7.7.0/PowerShell-7.7.0-win-x64.zip`, затем `Expand-Archive` в `$env:LOCALAPPDATA\Programs\PowerShell\7.7.0` |
+
+`bootstrap.ps1` намеренно запускается из Windows PowerShell 5.1: иначе получается замкнутый круг «pwsh ставит pwsh». Команда из issue #12 с `pwsh` — устаревшая формулировка.
+
+## 1. Установка в два шага
 
 На чистой машине достаточно `bootstrap.ps1` из последнего релиза. Хеш файла сверяется с
 `bootstrap.ps1.sha256`, который лежит **в том же релизе рядом с установщиком**; в README
-значение хеша не публикуется.
+значение хеша не публикуется. `-Json` намеренно не используется.
 
-Блок из README (копируется целиком; `-Json` намеренно нет):
+**Шаг 1 — скачать и сверить, установка не запускается:**
 
 ```powershell
-$base = "https://github.com/ppogrebnoj/stanza-german-ppl/releases/latest/download"
-curl.exe -s -L --retry 4 --retry-all-errors --retry-delay 2 -o bootstrap.ps1 "$base/bootstrap.ps1"
-if ($LASTEXITCODE -ne 0) { throw "bootstrap.ps1 download failed (curl $LASTEXITCODE)" }
-curl.exe -s -L --retry 4 --retry-all-errors --retry-delay 2 -o bootstrap.ps1.sha256 "$base/bootstrap.ps1.sha256"
-if ($LASTEXITCODE -ne 0) { throw "bootstrap.ps1.sha256 download failed (curl $LASTEXITCODE)" }
-$want = ((Get-Content .\bootstrap.ps1.sha256 -Raw).Trim() -split '\s+')[0].ToLowerInvariant()
-$got = (Get-FileHash .\bootstrap.ps1 -Algorithm SHA256).Hash.ToLowerInvariant()
-if ($got -ne $want) { throw "SHA256 mismatch: $got != $want" }
-powershell -NoProfile -ExecutionPolicy Bypass -File .\bootstrap.ps1 -Yes
+$b = "https://github.com/ppogrebnoj/stanza-german-ppl/releases/latest/download"
+curl.exe -fsSL --retry 4 --retry-all-errors -o bootstrap.ps1 "$b/bootstrap.ps1"
+curl.exe -fsSL --retry 4 --retry-all-errors -o bootstrap.ps1.sha256 "$b/bootstrap.ps1.sha256"
+if ($LASTEXITCODE) { throw 'download failed' }
+if ((Get-FileHash .\bootstrap.ps1 -Algorithm SHA256).Hash.ToLowerInvariant() -ne ((Get-Content .\bootstrap.ps1.sha256 -Raw).Trim() -split '\s+')[0].ToLowerInvariant()) { throw 'SHA256 mismatch' } else { 'SHA256 OK' }
+```
+
+**Шаг 2 — вставить одну строку, поправить путь при нужде и нажать Enter:**
+
+```powershell
+powershell -NoP -Exec Bypass -File .\bootstrap.ps1 -Yes
+```
+
+С другим каталогом — вместо предыдущей строки:
+
+```powershell
+powershell -NoP -Exec Bypass -File .\bootstrap.ps1 -Yes -ProjectDir "D:\chunk-cutter-ppl-de"
 ```
 
 `-Yes` разрешает установку компонентов; без него шаги с системными изменениями дают `BLOCK`.
-Команда из issue #12 использует `pwsh` — это устаревшая формулировка: на чистой машине
-применяйте вариант выше (или явно установите 7.7 по §0).
+По умолчанию проект ставится в `%USERPROFILE%\chunk-cutter-ppl-de`; относительный путь
+считается от текущего каталога. `-ProjectDir` — bootstrap-only: оркестратор определяет
+`Root` по своему расположению внутри этого каталога.
 
-`-ProjectDir "D:\stanza"` задаёт каталог разворачивания проекта (по умолчанию
-`%LOCALAPPDATA%\stanza-german-ppl\app`); относительный путь считается от текущего каталога.
-Флаг bootstrap-only: оркестратор определяет `Root` по своему расположению внутри этого каталога.
-
-Без `-Json` в консоли видны шаги `n/11`, имя и объём загрузки, ETA/curl-прогресс; после
-доставки — живые подшаги установщика. `-Json` оставляет stdout машинным (для агентов/CI).
+Без `-Json` доставка показывает `[доставка n/8]`, установщик — свои `[n/11]`; это разные
+счётчики. Видны имя шага, объём загрузки, ETA/curl-прогресс и живой пульс долгих шагов.
+`-Json` оставляет stdout машинным (для агентов/CI).
 
 Бутстрап:
 
@@ -154,7 +171,7 @@ python -m pip install --dry-run --only-binary=:all: -r installer/requirements.lo
 | `-Check <область>` | только чтение: `inventory`, `doctor`, `models`, `acceptance`, `mcp_probe`, `server_check`, `plan`, `mcp`, `status`, `capabilities` |
 | `-Acceptance` | приёмка с F1 |
 | `-Json`, `-ProgressJson` | финальный JSON и NDJSON-поток в stdout (в файл поток пишется всегда). Для работы руками лучше без `-Json`: в этом режиме на экране живая строка прогресса |
-| `-ProjectDir` | bootstrap-only: каталог разворачивания проекта, по умолчанию `%LOCALAPPDATA%\stanza-german-ppl\app` |
+| `-ProjectDir` | bootstrap-only: каталог разворачивания проекта, по умолчанию `%USERPROFILE%\chunk-cutter-ppl-de` |
 | `-ArtifactDir`, `-Python`, `-TargetDir`, `-ModelsDir` | каталоги и явный интерпретатор |
 | `-Models`, `-OfflineKit`, `-Steps`, `-Resume`, `-Force` | дополнительные процессоры, офлайн-набор, выбор/продолжение шагов |
 | `-Repair`, `-Uninstall`, `-Update`, `-CheckUpdates`, `-RaisePython`, `-MakeOfflineKit` | жизненный контур |
@@ -186,16 +203,19 @@ python -m pip install --dry-run --only-binary=:all: -r installer/requirements.lo
 
 ### Долгие шаги и прогресс
 
-`deps` (pip install torch/stanza, ~800 МБ) и `models` (315 МБ) идут минутами и молчат.
+`deps` (pip install torch/stanza, ~800 МБ) и `models` (315 МБ) идут минутами. Перед каждым
+шагом печатается `[n/11] <step> · start`, во время долгих шагов раз в ~0.5–1 с обновляется
+пульс (спиннер `|/-\`); шаг считается живым, пока строка обновляется.
+
 Прогресс виден двумя способами:
 
-- без `-Json` — обновляющаяся строка в консоли (`[2/4] deps · pip torch · 43% · ETA 6 мин`);
-- `-Json -ProgressJson` — NDJSON-события в stdout, по одному на подшаг, со сбросом
-  буфера на каждой записи (`AutoFlush`), то есть в реальном времени, а не в конце.
+- без `-Json` — обновляющаяся строка в консоли (`[7/11] deps · pip install · / · ETA …`);
+- `-Json -ProgressJson` — NDJSON-события в stdout, по одному на тик, с `AutoFlush`, то есть
+  в реальном времени, а не в конце.
 
-Дополнительно каждые 2 секунды пишется heartbeat в `.tmp\progress.ndjson` с размером
-вывода процесса — по нему видно, что шаг жив, даже если внешний инструмент ничего не печатает.
-Если шаг действительно завис, в `<шаг>.log` будет только строка `> <exe> <аргументы>`.
+Каждый тик пульса пишется и в `.tmp\progress.ndjson` — это heartbeat. Потоки долгого
+подпроцесса идут в `<шаг>.stdout.log` / `<шаг>.stderr.log`; если шаг завис, пульс
+останавливается, а в логе видна последняя строка вывода.
 
 ### Коды выхода
 

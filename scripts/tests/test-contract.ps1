@@ -200,10 +200,10 @@ Check-Ok ($r14.rc -eq 5 -and $r14.json.code -eq 5 -and $d14 -match 'docs.flags\.
 $r15 = Invoke-Ki $runner ($runnerArgs + @('-FailSource', '-Human'))
 $out15 = ($r15.lines -join "`n")
 Check-Ok ($r15.rc -eq 5 -and
-          $out15 -match '\[bootstrap 3/11\] project directory:' -and
-          $out15 -match '\[bootstrap 4/11\] download stanza-german-ppl-source\.zip' -and
+          $out15 -match '\[[^]]+ 3/8\] project directory:' -and
+          $out15 -match '\[[^]]+ 4/8\] download stanza-german-ppl-source\.zip' -and
           $out15 -match 'simulated failure for source\.zip') `
-  'human progress shows step n/11, target dir and curl reason' ("rc=$($r15.rc) out=" + ($out15 -replace "`n", ' | '))
+  'human progress shows delivery step n/8, target dir and curl reason' ("rc=$($r15.rc) out=" + ($out15 -replace "`n", ' | '))
 
 Write-Host "`nитого: $total проверок, ошибок $($failures.Count)" $(if ($failures.Count) { 'Red' } else { 'Green' })
 if ($failures.Count) { exit 1 }

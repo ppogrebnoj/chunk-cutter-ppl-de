@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 function Invoke-Step_python {
     param([object]$Ctx)
     $info = Find-Python -Explicit $Ctx.Python -TargetDir $Ctx.TargetDir
@@ -14,10 +14,13 @@ function Invoke-Step_python {
     if (-not $dl.ok) {
         return New-StepResult -Id 'python' -Status DELIVERY -Rc 5 -Retryable $true -Detail "Python installer download failed: $($dl.detail)" -NextCmd 'bootstrap.ps1 -Resume -Steps python'
     }
-    & $exe /quiet InstallAllUsers=0 PrependPath=1 Include_launcher=1 Include_test=0
-    $rc = $LASTEXITCODE
+    $run = Invoke-ObservedProcess -FilePath $exe -Step 'python' `
+        -ArgumentList @('/quiet', 'InstallAllUsers=0', 'PrependPath=1', 'Include_launcher=1', 'Include_test=0') `
+        -Sub 'установка Python 3.15.2' -ArtifactDir $Ctx.ArtifactDir `
+        -PulseMsg 'установка…' -TickMs 500
+    $rc = $run.rc
     if ($rc -ne 0) {
-        return New-StepResult -Id 'python' -Status FAIL -Rc 3 -Retryable $true -Detail "python installer rc=$rc" -NextCmd 'bootstrap.ps1 -Resume -Steps python'
+        return New-StepResult -Id 'python' -Status FAIL -Rc 3 -Retryable $true -Detail "python installer rc=$rc (see $($run.stderr))" -NextCmd 'bootstrap.ps1 -Resume -Steps python'
     }
     # /quiet возвращается до того, как инсталлятор дописал реестр и PATH:
     # опрашиваем Find-Python вместо однократной проверки в том же процессе.
@@ -26,6 +29,7 @@ function Invoke-Step_python {
     do {
         $again = Find-Python -Explicit $Ctx.Python -TargetDir $Ctx.TargetDir
         if ($again -and $again.Usable) { break }
+        Write-ProgressPulse -Step 'python' -Sub 'проверка установки' -Msg 'ожидание реестра и PATH…'
         Start-Sleep -Seconds 3
     } while ([DateTime]::UtcNow -lt $deadline)
     if (-not $again -or -not $again.Usable) {

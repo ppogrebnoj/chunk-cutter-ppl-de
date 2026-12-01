@@ -15,8 +15,10 @@ function Invoke-Step_acceptance {
     $env:STANZA_RESOURCES_DIR = $resources
     $env:PYTHONUTF8 = '1'
     try {
-        $null = & $py $runner --check acceptance --json 2>&1
-        $rc = $LASTEXITCODE
+        $run = Invoke-ObservedProcess -FilePath $py -ArgumentList @($runner, '--check', 'acceptance', '--json') `
+            -Step 'acceptance' -Sub 'doctor + smoke + mcp_probe' -ArtifactDir $Ctx.ArtifactDir `
+            -PulseMsg 'приёмка F1…' -TickMs 1000
+        $rc = $run.rc
     } finally {
         $env:STANZA_RESOURCES_DIR = $oldStan
         $env:PYTHONUTF8 = $oldUtf8

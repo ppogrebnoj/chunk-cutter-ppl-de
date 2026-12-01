@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
     install.ps1 - orchestrator only. No pip/curl/git/stanza logic here.
     Entry point is bootstrap.ps1; this file calls lib/steps/*.ps1 and writes reports.
@@ -54,6 +54,34 @@ function StepCode([object]$R) {
 }
 function Severity([int]$Code) {
     switch ($Code) { 4 { 100 } 5 { 90 } 1 { 80 } 2 { 70 } 3 { 60 } default { 0 } }
+}
+
+function Show-FinalSummary {
+    param([object]$Ctx, [object]$Final, [string]$Artifact)
+    $ver = ''
+    try {
+        $vj = Join-Path $Ctx.Root 'MCP-stanza-german\version.json'
+        $ver = (Get-Content -LiteralPath $vj -Raw -Encoding UTF8 | ConvertFrom-Json).server_version
+    } catch { }
+    $resources = if ($Ctx.ModelsDir) { $Ctx.ModelsDir } else { Join-Path $Ctx.Root '.stanza\models' }
+    $venvPy = Join-Path $Ctx.Root '.venv\Scripts\python.exe'
+    $py = if (Test-Path -LiteralPath $venvPy) { $venvPy } elseif ($Ctx.PythonPath) { $Ctx.PythonPath } else { $venvPy }
+    $head = if ($Final.ok) { '=== ГОТОВО' } else { "=== ИТОГ (code $($Final.code))" }
+
+    Say ($head + ': stanza-german-ppl ' + $ver + ' ===')
+    Say ('Проект:          ' + $Ctx.Root)
+    Say ('Python:          ' + $py)
+    Say ('Модели Stanza:   ' + $resources + '  [tokenize,mwt,pos,lemma,depparse]')
+    Say ('Запуск скриптов: .\python.cmd  /  .\use.ps1')
+    Say ('MCP-сниппет:     ' + (Join-Path $Ctx.Root 'mcp-snippet.json'))
+    Say ('Отчёт:           ' + (Join-Path $Artifact 'install-report.json'))
+    Say ('Логи:            ' + (Join-Path $Artifact 'install.log'))
+    Say ''
+    Say 'ДАЛЬШЕ (агент Pi):'
+    Say '  1) откройте %USERPROFILE%\.pi\agent\mcp.json'
+    Say '  2) добавьте запись stanza-german из mcp-snippet.json'
+    Say '  3) перезапустите Pi: «Разбей на блоки: Ich habe gestern in Berlin gearbeitet.»'
+    Say 'Подробнее: installer\INSTALL.md'
 }
 function Invoke-CheckRunner([string]$Name) {
     $py = Join-Path $Root '.venv\Scripts\python.exe'
@@ -173,6 +201,8 @@ $results = New-Object System.Collections.Generic.List[object]
 $finalCode = 0
 $preWritten = $false
 foreach ($id in $stepIds) {
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    Write-Step -Step $id -State start -Msg 'start'
     if ($Resume -and $id -ne 'deps' -and @('OK','SKIP') -contains "$($prev[$id])") {
         $r = New-StepResult -Id $id -Status SKIP -Detail 'resume: already done'
     } else {
@@ -185,8 +215,9 @@ foreach ($id in $stepIds) {
     $results.Add($r) | Out-Null
     $c = StepCode $r
     if ((Severity $c) -gt (Severity $finalCode)) { $finalCode = $c }
+    $sw.Stop()
     $state = switch ("$($r.status)") { 'OK' { 'ok' } 'SKIP' { 'skip' } default { 'fail' } }
-    Write-Step -Step $id -State $state -Msg $r.detail
+    Write-Step -Step $id -State $state -Seconds $sw.Elapsed.TotalSeconds -Msg $r.detail
     Add-LogLine -ArtifactDir $artifact -Text "[$id] $($r.status) rc=$c $($r.detail)"
     if ($id -eq 'snippet') {
         $pre = [pscustomobject][ordered]@{ code = $finalCode; ok = ($finalCode -eq 0); phase = 'precheck'; steps = $results.ToArray() }
@@ -209,6 +240,9 @@ $final = [pscustomobject][ordered]@{
     steps = $results.ToArray()
 }
 Save-FinalReport -Report $final -ArtifactDir $artifact | Out-Null
-if ($Json) { Emit $final } else { Say "installer finished: code $finalCode; report $($final.report)" }
+if ($Json) { Emit $final } else {
+    Show-FinalSummary -Ctx $ctx -Final $final -Artifact $artifact
+    Say "installer finished: code $finalCode; report $($final.report)"
+}
 Release-Artifacts
 exit $finalCode

@@ -24,9 +24,10 @@ $ReleaseBase = "https://github.com/$Repo/releases/latest/download"
 # --retry-all-errors закрывает TLS-reset/10054, которые --retry не ловит.
 $CurlRetry = @('--retry', '4', '--retry-all-errors', '--retry-delay', '2',
                '--connect-timeout', '20', '-4', '--http1.1')
-$AppDir = Join-Path $env:LOCALAPPDATA 'stanza-german-ppl\app'
+$AppDir = Join-Path $env:USERPROFILE 'chunk-cutter-ppl-de'
 $Work = Join-Path $env:TEMP 'stanza-german-bootstrap'
-$TotalProgressSteps = 11
+# Доставка — отдельный счётчик: установщик потом печатает свои [n/11].
+$TotalProgressSteps = 8
 # JSON-режим может понадобиться до парсинга: доставка флагов тоже обязана
 # возвращать машинный 5/DELIVERY, а не человеческий текст.
 $script:wantsJson = @($Rest | Where-Object { "$_" -eq '-Json' }).Count -gt 0
@@ -34,7 +35,7 @@ $script:wantsJson = @($Rest | Where-Object { "$_" -eq '-Json' }).Count -gt 0
 function Say { param([string]$Text, [string]$Color) if (-not $script:wantsJson) { if ($Color) { Write-Host $Text -ForegroundColor $Color } else { Write-Host $Text } } }
 function Step-Note {
     param([int]$N, [string]$Text)
-    Say "[bootstrap $N/$TotalProgressSteps] $Text" Cyan
+    Say "[доставка $N/$TotalProgressSteps] $Text" Cyan
 }
 function Invoke-Download {
     param([int]$Step, [string]$Label, [string]$Url, [string]$Out)

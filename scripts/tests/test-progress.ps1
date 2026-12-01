@@ -395,6 +395,35 @@ if ($CI) {
 }
 Check 'без CR/ANSI/BEL на 1000 событий' ((-not $r7.out.Contains("`r")) -and (-not $r7.out.Contains([string][char]27)) -and (-not $r7.out.Contains([string][char]7))) 'найден мусор'
 
+# ============================================================ 7b. пульс без известных байт
+Section '7b. Write-ProgressPulse: спиннер в NDJSON'
+$body7b = @'
+$ErrorActionPreference = 'Continue'
+. $env:PI_MODULE
+Open-ProgressLog -Json -ProgressJson -Steps @('deps')
+Write-Step -Step 'deps' -State start
+for ($i = 0; $i -lt 8; $i++) {
+    Write-ProgressPulse -Step 'deps' -Sub 'pip install' -Msg 'пакеты'
+    Start-Sleep -Milliseconds 5
+}
+Close-ProgressLog
+'@
+$r7b = Invoke-Child 'pulse' $body7b
+$lines7b = Get-Lines $r7b.out
+$spins7b = @()
+foreach ($l in $lines7b) {
+    try {
+        $o = $l | ConvertFrom-Json
+        if ($o.ev -eq 'progress' -and $o.msg.EndsWith(' пакеты') -and
+            @('|', '/', '-', '\') -contains $o.msg.Substring(0, 1)) {
+            $spins7b += $o.msg.Substring(0, 1)
+        }
+    } catch { }
+}
+$uniq7b = @($spins7b | Select-Object -Unique)
+Check ('пульс: 8 событий progress после step_start (' + $lines7b.Count + ' строк)') (($lines7b.Count -eq 9) -and ($spins7b.Count -eq 8)) ("строк " + $lines7b.Count + ", спиннеров " + $spins7b.Count)
+Check ('пульс: все 4 символа |/-\') ($uniq7b.Count -eq 4) ('уникальных: ' + ($uniq7b -join ','))
+
 # ============================================================ 8. медленный диск Z:
 Section '8. Measure-DirSize на медленном диске Z: (VMware-шара), ~500 файлов'
 if ($Fast) {
