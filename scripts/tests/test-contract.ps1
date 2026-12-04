@@ -167,6 +167,17 @@ $depsText = [IO.File]::ReadAllText((Join-Path $root 'installer\lib\steps\deps.ps
 $resumeOk = $depsText.Contains('$state.ok -and -not $Ctx.Resume') -and $depsText.Contains('Remove-LockInstalledMarker') -and $depsText.Contains('Set-LockInstalledMarker')
 Check-Ok $resumeOk 'resume deps always reinstalls from lock' ("source_contract=$resumeOk")
 
+# 13a. -AllowUnusable: публичный флаг, прокинут в orchestrator/venv/python; recoverable WARN-путь
+# (поведенческий сценарий «непригодный Python + AllowUnusable => не BLOCK» охраняется
+# source-контрактом WARN-пути venv: детерминированно, без реального непригодного Python в CI)
+$venvText = [IO.File]::ReadAllText((Join-Path $root 'installer\lib\steps\venv.ps1'))
+$pyStepText = [IO.File]::ReadAllText((Join-Path $root 'installer\lib\steps\python.ps1'))
+$orchText = [IO.File]::ReadAllText((Join-Path $root 'installer\install.ps1'))
+$auWire = $venvText.Contains('-AllowUnusable:$Ctx.AllowUnusable') -and $venvText.Contains('creating venv under -AllowUnusable') -and $pyStepText.Contains('-AllowUnusable:$Ctx.AllowUnusable') -and $orchText.Contains('AllowUnusable = [bool]$AllowUnusable') -and ($reg.flags.name -contains 'AllowUnusable')
+Check-Ok $auWire 'AllowUnusable wired: registry + orchestrator ctx + venv/python WARN path' ("wire=$auWire")
+$rAu = Invoke-Ki $entry @('-Check','plan','-AllowUnusable','-Json')
+Check-Ok ($rAu.rc -eq 0) 'AllowUnusable is a recognized flag (plan check ok)' ("rc=$($rAu.rc)")
+
 # 14-15. standalone-доставка: подменяем curl.exe функцией в дочернем powershell,
 # чтобы симулировать отказ без сети и без записи в репозиторий.
 $stand = Join-Path $tmp 'standalone'

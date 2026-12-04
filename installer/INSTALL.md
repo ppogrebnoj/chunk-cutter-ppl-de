@@ -172,6 +172,7 @@ python -m pip install --dry-run --only-binary=:all: -r installer/requirements.lo
 | `-ProjectDir` | bootstrap-only: каталог разворачивания проекта, по умолчанию `%USERPROFILE%\chunk-cutter-ppl-de` |
 | `-ArtifactDir`, `-Python`, `-TargetDir`, `-ModelsDir` | каталоги и явный интерпретатор |
 | `-Models`, `-Steps`, `-Resume`, `-Force` | дополнительные процессоры, выбор/продолжение шагов |
+| `-AllowUnusable` | продолжить с найденным нестандартным Python: `WARN` вместо `BLOCK` на шагах python/venv (recoverable not-writable/pep668); созданный venv всё равно проверяется на 3.15 x64 |
 | `-OfflineKit <zip>` | проверка набора: файла нет → `5`; установка из набора не реализована → `2/BLOCK` (распаковка вручную, см. §4) |
 | `-Uninstall`, `-MakeOfflineKit` | удаление созданных файлов; сборка офлайн-набора |
 

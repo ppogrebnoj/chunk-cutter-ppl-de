@@ -18,9 +18,17 @@ function Invoke-Step_venv {
         return New-StepResult -Id 'venv' -Status BLOCK -Rc 2 -Detail $res.detail -NextCmd $next -Warnings $warn
     }
 
-    $py = Find-Python -Explicit $Ctx.Python -TargetDir $Ctx.TargetDir
-    if (-not $py -or -not $py.Usable) {
-        return New-StepResult -Id 'venv' -Status BLOCK -Rc 2 -Detail 'no usable Python 3.15 x64 for venv' -NextCmd 'bootstrap.ps1 -Yes -Steps python,venv,deps' -Warnings $warn
+    $py = Find-Python -Explicit $Ctx.Python -TargetDir $Ctx.TargetDir -AllowUnusable:$Ctx.AllowUnusable
+    if (-not $py) {
+        return New-StepResult -Id 'venv' -Status BLOCK -Rc 2 -Detail 'no Python found for venv' -NextCmd 'bootstrap.ps1 -Yes -Steps python,venv,deps' -Warnings $warn
+    }
+    if (-not $py.Usable) {
+        if (-not $Ctx.AllowUnusable) {
+            return New-StepResult -Id 'venv' -Status BLOCK -Rc 2 -Detail 'no usable Python 3.15 x64 for venv' -NextCmd 'bootstrap.ps1 -Yes -Steps python,venv,deps' -Warnings $warn
+        }
+        # -AllowUnusable: создаём venv на нестандартном Python с предупреждением;
+        # строгую пригодность результата (3.15 x64) проверит Test-CorrectVenv ниже.
+        $warn += "python unusable ($($py.Reason)); creating venv under -AllowUnusable"
     }
     & $py.Path -m venv (Join-Path $Ctx.Root '.venv')
     if ($LASTEXITCODE -ne 0) {
