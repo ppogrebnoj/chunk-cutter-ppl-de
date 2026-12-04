@@ -173,7 +173,6 @@ python -m pip install --dry-run --only-binary=:all: -r installer/requirements.lo
 | `-ArtifactDir`, `-Python`, `-TargetDir`, `-ModelsDir` | каталоги и явный интерпретатор |
 | `-Models`, `-Steps`, `-Resume`, `-Force` | дополнительные процессоры, выбор/продолжение шагов |
 | `-OfflineKit <zip>` | проверка набора: файла нет → `5`; установка из набора не реализована → `2/BLOCK` (распаковка вручную, см. §4) |
-| `-Repair`, `-Update`, `-CheckUpdates`, `-RaisePython` | зарезервированы, не реализованы → `2/BLOCK` |
 | `-Uninstall`, `-MakeOfflineKit` | удаление созданных файлов; сборка офлайн-набора |
 
 Сетевые настройки передаются переменными окружения процесса: `HTTP_PROXY` / `HTTPS_PROXY`
@@ -320,9 +319,6 @@ powershell -File installer\install_tools\offline_kit.ps1 -Action unpack -Archive
 .\install.ps1 -Resume -Steps models -Yes
 .\install.ps1 -Uninstall -Force -Yes
 ```
-
-`-Repair`, `-Update`, `-CheckUpdates`, `-RaisePython` зарезервированы и не реализованы —
-возвращают `2/BLOCK` с подсказкой повторить работу через `-Steps`.
 
 Шаг `venv` создаёт `.venv`, шаг `deps` ставит пакеты туда (`mode: "venv"`).
 `-Force` включает потенциально разрушительные/сетевые операции: `git fetch` с таймаутом

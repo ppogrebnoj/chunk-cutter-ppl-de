@@ -135,10 +135,15 @@ $missingKit = Join-Path $tmp 'missing-kit.zip'
 $r5 = Invoke-Ki $entry @('-OfflineKit',$missingKit,'-Json')
 Check-Ok ($r2.rc -eq 2 -and "$($r2.json.detail)" -match 'mcp-snippet' -and $r5.rc -eq 5 -and "$($r5.json.detail)" -match 'not delivered') 'BLOCK 2 vs DELIVERY 5' ("r2=$($r2.rc) r5=$($r5.rc)")
 
-# 11a. зарезервированные флаги не обещают ложный успех (code=0)
+# 11a. удалённые зарезервированные флаги => unknown flag 4/BROKEN на оба публичных входа
+# (оркестратор installer/install.ps1 — не публичный вход: прямой вызов с удалённым
+# switch дал бы ошибку привязки PowerShell, поэтому целим в bootstrap.ps1 и install.ps1)
+$boot = Join-Path $root 'bootstrap.ps1'
 foreach ($rf in @('Repair','Update','CheckUpdates','RaisePython')) {
-    $rRf = Invoke-Ki $entry @("-$rf",'-Json')
-    Check-Ok ($rRf.rc -eq 2 -and "$($rRf.json.detail)" -match 'reserved') "reserved flag -$rf => 2/BLOCK" ("rc=$($rRf.rc) detail=$($rRf.json.detail)")
+    $rOrch = Invoke-Ki $entry @("-$rf",'-Json')
+    Check-Ok ($rOrch.rc -eq 4 -and $rOrch.json -and $rOrch.json.code -eq 4) "removed flag -$rf => 4 (install.ps1)" ("rc=$($rOrch.rc)")
+    $rBoot = Invoke-Ki $boot @("-$rf",'-Json')
+    Check-Ok ($rBoot.rc -eq 4 -and $rBoot.json -and $rBoot.json.code -eq 4) "removed flag -$rf => 4 (bootstrap.ps1)" ("rc=$($rBoot.rc)")
 }
 
 # 11b. существующий офлайн-набор => 2/BLOCK с ручной командой распаковки (не code=0)
