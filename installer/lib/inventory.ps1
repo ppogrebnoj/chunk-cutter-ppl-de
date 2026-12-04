@@ -25,7 +25,7 @@
     Коды: 0 — всё требуемое на месте; 2 — нужен человек (не хватает требуемого или не смогли проверить);
           4 — сломан запуск самой инвентаризации (не Windows).
 
-    19 позиций, имена и состав фиксированы тестом scripts/tests/test-inventory.ps1.
+    18 позиций, имена и состав фиксированы тестом scripts/tests/test-inventory.ps1.
 
     Скорость: без сети ≤ 3 с (сетевой блок отдельный: HEAD, 5 с/хост, отключается -NoNetwork).
     Чтобы уложиться, python/pip/venv проверяются ОДНИМ запуском python (importlib.util.find_spec +
@@ -598,18 +598,15 @@ function Get-Inventory {
 
         # ---------------------------------------------------------------- свободное место
         $cleanFix = 'python -m pip cache purge; Remove-Item -Recurse -Force "$env:USERPROFILE\.cache\huggingface","$env:LOCALAPPDATA\StanfordNLP" -ErrorAction SilentlyContinue'
-        foreach ($d in @("C", "Z")) {
-            $free = Get-InvFreeGB $d
-            if ($null -eq $free) {
-                if ($d -eq "Z") {
-                    Add-InvItem "freespace_Z" "required" "NOT_REQUIRED" "" "" "" "диск Z: не смонтирован — позиция не требуется"
-                } else {
-                    Add-InvItem "freespace_C" "required" "UNKNOWN" "" "" "проверить руками: «Этот компьютер» → диск C: → свободно ≥ 12 ГБ" "Get-PSDrive C не вернул свободное место"
-                }
-                continue
-            }
+        # Только локальный диск C:. Позиция freespace_Z удалена (владелец, 2026-12-04):
+        # сетевой диск Z: не используется, а DriveInfo.IsReady для мёртвого Z: блокировал
+        # инвентарь на ~21 с. Контракт inventory: 18 позиций.
+        $free = Get-InvFreeGB "C"
+        if ($null -eq $free) {
+            Add-InvItem "freespace_C" "required" "UNKNOWN" "" "" "проверить руками: «Этот компьютер» → диск C: → свободно ≥ 12 ГБ" "DriveInfo C не вернул свободное место"
+        } else {
             $st = "OK"; if ($free -lt 12) { $st = "LOW" }
-            Add-InvItem ("freespace_" + $d) "required" $st ("$free GB") ("$d`:\") $(if ($st -eq "LOW") { $cleanFix } else { "" }) "норма ≥ 12 ГБ: venv+torch ~4, модели ~0.4, Build Tools 3–4, кэш"
+            Add-InvItem "freespace_C" "required" $st ("$free GB") 'C:\' $(if ($st -eq "LOW") { $cleanFix } else { "" }) "норма ≥ 12 ГБ: venv+torch ~4, модели ~0.4, Build Tools 3–4, кэш"
         }
 
         # ---------------------------------------------------------------- диск проекта (UNC/сеть = медленно)
