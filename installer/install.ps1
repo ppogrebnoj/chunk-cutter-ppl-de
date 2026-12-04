@@ -22,11 +22,7 @@ param(
     [string]$Steps = '',
     [switch]$Resume,
     [switch]$Force,
-    [switch]$Repair,
     [switch]$Uninstall,
-    [switch]$Update,
-    [switch]$CheckUpdates,
-    [switch]$RaisePython,
     [switch]$MakeOfflineKit,
     [int]$Retries = 4
 )
@@ -174,13 +170,6 @@ if ($OfflineKit) {
     $unpack = "powershell -File installer\install_tools\offline_kit.ps1 -Action unpack -Archive `"$OfflineKit`" -TargetDir `"$Root`" -Force"
     Emit ([pscustomobject][ordered]@{ code = 2; ok = $false; retryable = $false; detail = "install from offline kit is not implemented; unpack manually: $unpack" })
     exit 2
-}
-foreach ($reservedFlag in @('Repair','Update','CheckUpdates','RaisePython')) {
-    if (Get-Variable -Name $reservedFlag -ValueOnly) {
-        # Флаги зарезервированы в docs/flags.json, но не реализованы: не обещаем успех.
-        Emit ([pscustomobject][ordered]@{ code = 2; ok = $false; retryable = $false; detail = "-$reservedFlag is reserved and not implemented; repeat the work with steps: install.ps1 -Steps <ids> -Yes (see installer\INSTALL.md)" })
-        exit 2
-    }
 }
 
 # ------------------------------------------------------------- install mode

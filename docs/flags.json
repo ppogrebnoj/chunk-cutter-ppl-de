@@ -69,11 +69,7 @@
     {"name": "Steps", "kind": "value", "description": "выполнить указанные шаги (id[,id])"},
     {"name": "Resume", "kind": "switch", "description": "продолжить прерванный прогон, готовые шаги SKIP"},
     {"name": "Force", "kind": "switch", "description": "опасные операции: git reset, удаление моделей, uninstall"},
-    {"name": "Repair", "kind": "switch", "description": "зарезервирован, не реализован => 2/BLOCK (планируемый ремонт сломанных шагов)"},
     {"name": "Uninstall", "kind": "switch", "description": "удалить созданные установщиком файлы"},
-    {"name": "Update", "kind": "switch", "description": "зарезервирован, не реализован => 2/BLOCK (планируемое обновление пакетов и моделей)"},
-    {"name": "CheckUpdates", "kind": "switch", "description": "зарезервирован, не реализован => 2/BLOCK; актуальный отчёт обновлений — deps-watch (issue #31)"},
-    {"name": "RaisePython", "kind": "switch", "description": "зарезервирован, не реализован => 2/BLOCK (планируемое обновление Python)"},
     {"name": "MakeOfflineKit", "kind": "switch", "description": "собрать офлайн-набор в ArtifactDir"},
     {"name": "Retries", "kind": "value", "description": "число попыток сетевых шагов", "default": "4"}
   ]
