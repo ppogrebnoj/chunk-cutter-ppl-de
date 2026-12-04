@@ -1,4 +1,4 @@
 {
-  "server_version": "4.1.4",
-  "note": "4.1.4: удалены зарезервированные флаги Repair/Update/CheckUpdates/RaisePython — явный вызов на публичных входах теперь 4/BROKEN вместо 2/BLOCK, реестр -Check capabilities сокращён на 4 флага; офлайн-кнопки OfflineKit/MakeOfflineKit сохранены (#64)."
+  "server_version": "4.1.5",
+  "note": "4.1.5: удалена публичная кнопка -AllowUnusable (реестр снова 18 флагов, решение #82-B); inventory — 18 позиций (мёртвый диск Z: убран); общий перечислитель кандидатов Python; переименован офлайн-набор chunk-cutter-offline-kit.zip; чистка мёртвого кода и документов после аудита."
 }
