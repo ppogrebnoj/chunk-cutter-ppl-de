@@ -222,6 +222,9 @@ function Get-PythonCandidates {
 }
 
 function Find-Python {
+    # -AllowUnusable — внутренний switch (публичного флага нет: решение владельца #82-B).
+    # Шаги установки его не передают: найденный непригодный Python возвращается как firstBad,
+    # и вызывающий решает сам (python/venv — BLOCK, см. steps/*).
     param([string]$Explicit = '', [string]$TargetDir = '', [switch]$AllowUnusable)
     if (-not $TargetDir) { $TargetDir = Get-DefaultTargetDir }
     $firstBad = $null
@@ -232,7 +235,7 @@ function Find-Python {
         $info = Get-PythonInfo -Path $c.Path
         if (-not $info) { continue }
         if ($AllowUnusable -or $info.Usable) { return $info }
-        # запоминаем первую непригодную находку: её вернёт -AllowUnusable (recoverable случай)
+        # запоминаем первую непригодную находку: вызывающий увидит причину в firstBad
         if (-not $firstBad) { $firstBad = $info }
     }
     return $firstBad

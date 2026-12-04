@@ -72,7 +72,6 @@
     {"name": "Steps", "kind": "value", "description": "выполнить указанные шаги (id[,id])"},
     {"name": "Resume", "kind": "switch", "description": "продолжить прерванный прогон, готовые шаги SKIP"},
     {"name": "Force", "kind": "switch", "description": "опасные операции: git reset, удаление моделей, uninstall"},
-    {"name": "AllowUnusable", "kind": "switch", "description": "продолжить с найденным нестандартным Python: WARN вместо BLOCK на шагах python/venv (recoverable случаи not-writable/pep668); созданный venv всё равно проверяется на 3.15 x64"},
     {"name": "Uninstall", "kind": "switch", "description": "удалить созданные установщиком файлы"},
     {"name": "MakeOfflineKit", "kind": "switch", "description": "собрать офлайн-набор в ArtifactDir"},
     {"name": "Retries", "kind": "value", "description": "число попыток сетевых шагов", "default": "4"}

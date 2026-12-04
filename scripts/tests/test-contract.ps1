@@ -159,11 +159,13 @@ $missingKit = Join-Path $tmp 'missing-kit.zip'
 $r5 = Invoke-Ki $entry @('-OfflineKit',$missingKit,'-Json')
 Check-Ok ($r2.rc -eq 2 -and "$($r2.json.detail)" -match 'mcp-snippet' -and $r5.rc -eq 5 -and "$($r5.json.detail)" -match 'not delivered') 'BLOCK 2 vs DELIVERY 5' ("r2=$($r2.rc) r5=$($r5.rc)")
 
-# 11a. удалённые зарезервированные флаги => unknown flag 4/BROKEN на оба публичных входа
+# 11a. удалённые публичные флаги => unknown flag 4/BROKEN на оба публичных входа
+# (Repair/Update/CheckUpdates/RaisePython были зарезервированы; AllowUnusable удалён
+#  по решению владельца #82-B; внутренний switch Find-Python публично не выставлен)
 # (оркестратор installer/install.ps1 — не публичный вход: прямой вызов с удалённым
 # switch дал бы ошибку привязки PowerShell, поэтому целим в bootstrap.ps1 и install.ps1)
 $boot = Join-Path $root 'bootstrap.ps1'
-foreach ($rf in @('Repair','Update','CheckUpdates','RaisePython')) {
+foreach ($rf in @('Repair','Update','CheckUpdates','RaisePython','AllowUnusable')) {
     $rOrch = Invoke-Ki $entry @("-$rf",'-Json')
     Check-Ok ($rOrch.rc -eq 4 -and $rOrch.json -and $rOrch.json.code -eq 4) "removed flag -$rf => 4 (install.ps1)" ("rc=$($rOrch.rc)")
     $rBoot = Invoke-Ki $boot @("-$rf",'-Json')
@@ -190,17 +192,6 @@ Check-Ok (@(0,1,2) -contains $rSc.rc) 'server_check is a known check area' ("rc=
 $depsText = [IO.File]::ReadAllText((Join-Path $root 'installer\lib\steps\deps.ps1'))
 $resumeOk = $depsText.Contains('$state.ok -and -not $Ctx.Resume') -and $depsText.Contains('Remove-LockInstalledMarker') -and $depsText.Contains('Set-LockInstalledMarker')
 Check-Ok $resumeOk 'resume deps always reinstalls from lock' ("source_contract=$resumeOk")
-
-# 13a. -AllowUnusable: публичный флаг, прокинут в orchestrator/venv/python; recoverable WARN-путь
-# (поведенческий сценарий «непригодный Python + AllowUnusable => не BLOCK» охраняется
-# source-контрактом WARN-пути venv: детерминированно, без реального непригодного Python в CI)
-$venvText = [IO.File]::ReadAllText((Join-Path $root 'installer\lib\steps\venv.ps1'))
-$pyStepText = [IO.File]::ReadAllText((Join-Path $root 'installer\lib\steps\python.ps1'))
-$orchText = [IO.File]::ReadAllText((Join-Path $root 'installer\install.ps1'))
-$auWire = $venvText.Contains('-AllowUnusable:$Ctx.AllowUnusable') -and $venvText.Contains('creating venv under -AllowUnusable') -and $pyStepText.Contains('-AllowUnusable:$Ctx.AllowUnusable') -and $orchText.Contains('AllowUnusable = [bool]$AllowUnusable') -and ($reg.flags.name -contains 'AllowUnusable')
-Check-Ok $auWire 'AllowUnusable wired: registry + orchestrator ctx + venv/python WARN path' ("wire=$auWire")
-$rAu = Invoke-Ki $entry @('-Check','plan','-AllowUnusable','-Json')
-Check-Ok ($rAu.rc -eq 0) 'AllowUnusable is a recognized flag (plan check ok)' ("rc=$($rAu.rc)")
 
 # 14-15. standalone-доставка: подменяем curl.exe функцией в дочернем powershell,
 # чтобы симулировать отказ без сети и без записи в репозиторий.
