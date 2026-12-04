@@ -21,13 +21,33 @@ sys.path.insert(0, str(HERE.parent.parent / "installer" / "install_tools"))
 import pins  # noqa: E402
 import deps_watch_issue as D  # noqa: E402
 
-LATEST = {"PyYAML": "6.0.5", "platformdirs": "4.15.0"}
+# Канарейка динамическая (issue #60, Э1): число позиций и версии читаются из
+# requirements/lock, а не хардкодятся — bump зависимостей не требует правки теста.
+# Смысл «отчёт покрывает все позиции lock» сохраняется (TestReport).
+LOCK_PINS = pins.P.parse_pins(pins.P.LOCK)
+DIRECT_PINS = pins.P.parse_pins()
+N_LOCK = len(LOCK_PINS)
+# Пакет, которому имитируем обновление: берём из lock, версию не хардкодим.
+BUMP_PKG = "PyYAML" if "PyYAML" in LOCK_PINS else sorted(LOCK_PINS)[0]
+
+
+def _newer(ver: str) -> str:
+    """Более новая версия: увеличиваем последний числовой компонент."""
+    parts = ver.split(".")
+    if parts[-1].isdigit():
+        parts[-1] = str(int(parts[-1]) + 1)
+    else:
+        parts[-1] += "1"
+    return ".".join(parts)
+
+
+BUMP_VER = _newer(LOCK_PINS[BUMP_PKG])
 
 
 def fake_fetch(pkg, ver=None, cache=None):
-    """Все пакеты — с колёсами py3-none-any; два пакета имеют новую версию."""
-    current = pins.P.parse_pins(pins.P.LOCK).get(pkg, "1.0.0")
-    version = ver or LATEST.get(pkg, current)
+    """Все пакеты — с колёсами py3-none-any; BUMP_PKG имеет новую версию."""
+    current = LOCK_PINS.get(pkg, "1.0.0")
+    version = ver or (BUMP_VER if pkg == BUMP_PKG else current)
     return {"version": version, "files": [f"{pkg}-{version}-py3-none-any.whl"]}
 
 
@@ -36,41 +56,47 @@ def offline_fetch(pkg, ver=None, cache=None):
 
 
 class TestLockParsing(unittest.TestCase):
-    def test_lock_has_62_positions(self):
-        lock = pins.P.parse_pins(pins.P.LOCK)
-        self.assertEqual(len(lock), 62)
-        self.assertEqual(lock["PyYAML"], "6.0.4")
-        self.assertIn("platformdirs", lock)
+    def test_lock_positions_are_dynamic(self):
+        # Канарейка: число позиций берётся из lock, не хардкодится. Покрытие
+        # отчётом всех позиций проверяется в TestReport.
+        self.assertGreater(N_LOCK, 0)
+        self.assertEqual(N_LOCK, len(pins.P.parse_pins(pins.P.LOCK)))
+        self.assertIn("platformdirs", LOCK_PINS)
+        self.assertIn(BUMP_PKG, LOCK_PINS)
+        self.assertGreaterEqual(N_LOCK, len(DIRECT_PINS))
+        for pkg, ver in LOCK_PINS.items():
+            self.assertTrue(ver, pkg)
 
-    def test_direct_pins(self):
-        direct = pins.P.parse_pins()
-        self.assertEqual(direct["stanza"], "1.15.0")
-        self.assertEqual(direct["torch"], "2.15.0")
+    def test_direct_pins_read_from_requirements(self):
+        # Версии прямых пинов читаются из requirements.txt, не хардкодятся.
+        self.assertEqual(DIRECT_PINS, pins.P.parse_pins(pins.P.REQS))
+        self.assertIn("stanza", DIRECT_PINS)
+        self.assertIn("torch", DIRECT_PINS)
 
 
 class TestReport(unittest.TestCase):
     def test_report_covers_all_lock_positions(self):
         with mock.patch.object(pins, "fetch_release", side_effect=fake_fetch):
             report = pins.build_report({})
-        self.assertEqual(len(report["packages"]), 62)
+        self.assertEqual(len(report["packages"]), N_LOCK)
         self.assertTrue(report["pypi_available"])
         self.assertEqual(report["wheel_contract"]["status"], "ok")
-        self.assertEqual(report["wheel_contract"]["python"], "3.15")
+        self.assertEqual(report["wheel_contract"]["python"], f"3.{pins.P.REQUIRED_MINOR}")
         rows = {r["package"]: r for r in report["packages"]}
-        self.assertEqual(rows["PyYAML"]["latest"], "6.0.5")
-        self.assertEqual(rows["PyYAML"]["status"], "есть новее")
-        self.assertEqual(rows["platformdirs"]["latest"], "4.15.0")
+        self.assertEqual(rows[BUMP_PKG]["latest"], BUMP_VER)
+        self.assertEqual(rows[BUMP_PKG]["status"], "есть новее")
+        self.assertEqual(rows["platformdirs"]["latest"], LOCK_PINS["platformdirs"])
         self.assertEqual(rows["stanza"]["status"], "актуально")
 
     def test_markdown_and_json_formats(self):
         with mock.patch.object(pins, "fetch_release", side_effect=fake_fetch):
             report = pins.build_report({}, "https://github.com/o/r/actions/runs/1")
         md = pins.report_markdown(report)
-        self.assertIn("| PyYAML | 6.0.4 | 6.0.5 | yes | есть новее |", md)
+        self.assertIn(f"| {BUMP_PKG} | {LOCK_PINS[BUMP_PKG]} | {BUMP_VER} | yes | есть новее |", md)
         self.assertIn("| platformdirs |", md)
         self.assertIn("actions/runs/1", md)
         rows = [ln for ln in md.splitlines() if ln.startswith("| ")]
-        self.assertEqual(len(rows) - 1, 62)  # минус заголовок таблицы
+        self.assertEqual(len(rows) - 1, N_LOCK)  # минус заголовок таблицы
         blob = json.dumps(report, ensure_ascii=False)
         self.assertIn('"fingerprint"', blob)
         self.assertIn('"as_of"', blob)
@@ -95,7 +121,7 @@ class TestReport(unittest.TestCase):
                     rc = pins.main(["--report", "--out-md", str(md), "--out-json", str(js)])
             self.assertEqual(rc, 0)
             self.assertTrue(md.exists() and js.exists())
-            self.assertEqual(len(json.loads(js.read_text(encoding="utf-8"))["packages"]), 62)
+            self.assertEqual(len(json.loads(js.read_text(encoding="utf-8"))["packages"]), N_LOCK)
 
 
 class TestWheelTags(unittest.TestCase):

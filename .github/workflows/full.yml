@@ -1,0 +1,78 @@
+name: full-acceptance
+
+# Дорогой уровень приёмки: живой прогон с моделями Stanza и F1 (issue #60, Э1).
+# Запускается по событию, а не на каждый push/PR: дешёвый уровень — contract.yml
+# (unittest + PS-контракт) и smoke.yml (fast). Содержимое job не менялось при
+# переносе из smoke.yml — только триггеры.
+#
+# paths-фильтр составлен по полной цепочке зависимостей приёмки:
+# acceptance.py -> run_checks -> doctor/mcp_probe -> server.py; импортирует
+# _paths, validator. Регрессия вне фильтра поймается на релизе (тег v*).
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'rule/**'
+      - 'data/**'
+      - 'bench/sets/**'
+      - 'bench/build_sets.py'
+      - 'installer/requirements*.txt'
+      - 'installer/lib/checks/**'
+      - 'scripts/_paths.py'
+      - 'scripts/run_checks.py'
+      - 'MCP-chunk-cutter-ppl-de/**'
+      - '.github/workflows/**'
+
+concurrency:
+  group: full-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  full:
+    # Самый важный гейт: требования из installer/requirements.txt должны быть ДОСТАТОЧНЫ,
+    # чтобы валидатор и стенд работали с нуля (этот job ловит забытые зависимости —
+    # так был найден pyphen, которого не было в requirements).
+    name: полный прогон ${{ matrix.python-version }} (installer/requirements.txt + модели от Stanford)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: "1"
+      STANZA_RESOURCES_DIR: ${{ github.workspace }}/.stanza/models
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.15"]   # единственная поддерживаемая версия (эталон)
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Зависимости
+        run: python -m pip install -q -r installer/requirements.txt
+
+      - name: Модели Stanza — официальный источник Stanford ( stanza-resources + huggingface.co)
+        env:
+          PYTHONUTF8: "1"
+        run: python -c "import stanza; stanza.download('de', verbose=False)"
+
+      - name: Модели рабочие — правило на 52
+        env:
+          PYTHONUTF8: "1"
+        run: python rule/validator.py --set bench/sets/corpus52.jsonl
+
+      - name: Живой прогон (F1, валидатор, нарезчик)
+        env:
+          PYTHONUTF8: "1"
+          PYTHONIOENCODING: utf-8
+        run: python rule/smoke_test.py --full
+
+      - name: doctor (FAIL 0 ожидается)
+        env:
+          PYTHONUTF8: "1"
+        run: python scripts/run_checks.py --check doctor --json
