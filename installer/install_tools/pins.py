@@ -277,8 +277,8 @@ def report_fingerprint(rows: list[dict]) -> str:
 
 
 def build_report(cache: dict, run_url: str = "") -> dict:
-    """Report-only: все 62 позиций lock, PyPI latest и отдельный wheel-контракт 3.15."""
-    lock = P.parse_pins(P.LOCK)              # 62 позиции
+    """Report-only: все позиции lock, PyPI latest и отдельный wheel-контракт 3.15."""
+    lock = P.parse_pins(P.LOCK)              # все позиции lock
     direct = P.parse_pins()                  # прямые пины requirements.txt
     matrix = build_matrix(
         FILES + [(LOCK_NAME, (P.REQUIRED_MINOR,), "замок зависимостей")], cache)

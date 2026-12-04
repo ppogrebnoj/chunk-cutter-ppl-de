@@ -33,7 +33,7 @@ CANONICAL = (
 # Локальный мусор и генерируемые артефакты: не мешают разработчику, в CI их нет.
 EXCLUDE_DIRS = {
     ".venv", ".tmp", ".stanza", "__pycache__", ".mypy_cache",
-    ".ruff_cache", ".pytest_cache", "bench/results",
+    ".ruff_cache", ".pytest_cache", "bench/cache",
 }
 EXCLUDE_SUFFIXES = {".pyc"}
 
@@ -70,7 +70,7 @@ def normalize_rel(path: str) -> str:
 
 def is_path_excluded(path: str) -> bool:
     rel = normalize_rel(path)
-    if rel.startswith("bench/results/"):
+    if rel.startswith("bench/cache/"):
         return True
     parts = PurePosixPath(rel).parts
     if any(part in EXCLUDE_DIRS for part in parts):

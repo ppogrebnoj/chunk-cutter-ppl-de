@@ -25,7 +25,7 @@ class ScanPathsTest(unittest.TestCase):
     def test_ignored_and_generated_paths_are_skipped(self):
         paths = [
             ".venv/Scripts/python.exe", ".tmp/install.log", ".stanza/models/x",
-            "bench/results/audit.json", "__pycache__/x.pyc", "x.pyc",
+            "bench/cache/audit.json", "__pycache__/x.pyc", "x.pyc",
             ".mypy_cache/x", ".ruff_cache/x", ".pytest_cache/x",
         ]
         self.assertEqual(C.scan_paths(paths), [])
@@ -34,7 +34,7 @@ class ScanPathsTest(unittest.TestCase):
         paths = [
             ".venv/Либ/модуль.py", ".tmp/отчёт.txt", ".stanza/модели/x",
             ".mypy_cache/кэш/x.json", ".ruff_cache/кэш/x.json",
-            ".pytest_cache/кэш/x", "bench/results/отчёт.md",
+            ".pytest_cache/кэш/x", "bench/cache/отчёт.md",
         ]
         self.assertEqual(C.scan_paths(paths), [])
 
@@ -94,7 +94,7 @@ class ScanContentTest(unittest.TestCase):
 class ExclusionTest(unittest.TestCase):
     def test_checker_and_its_tests_are_excluded_from_content_scan(self):
         for rel in ("scripts/check_ascii_tree.py", "scripts/tests/test_check_ascii_tree.py",
-                    FIXTURE_REL, "bench/results/summary.json"):
+                    FIXTURE_REL, "bench/cache/summary.json"):
             with self.subTest(rel=rel):
                 self.assertTrue(C.is_content_excluded(rel))
 
