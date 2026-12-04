@@ -8,7 +8,7 @@
         . (Join-Path $PSScriptRoot 'progress.ps1')
 
         Open-ProgressLog -Json:$Json -ProgressJson:$ProgressJson -LogPath $Log `
-                         -Steps @('preflight','venv','deps','models','mcp','doctor')
+                         -Steps @('python','venv','deps','models','snippet','doctor')
         Write-Step      -Step 'deps' -State start
         Write-Progress2 -Step 'deps' -Sub 'pip torch 2.15.0' -BytesDone $b -BytesTotal $t
         Write-ProgressPulse -Step 'deps' -Sub 'pip torch 2.15.0' -Msg 'установка'  # пульс без известных байт

@@ -19,6 +19,10 @@
 
     Все дочерние процессы запускаются с перенаправлением stdout в файл, то есть заведомо в не-TTY —
     это и есть проверка «NDJSON валиден, когда stdout не консоль».
+
+    Фикстуры используют реальные имена шагов (docs/flags.json). Проверки механики прогресса
+    (пульс/ndjson/троттлинг/формат) — synthetic, not contract: они не запускают реальный установщик
+    и не утверждают его план шагов.
 #>
 [CmdletBinding()]
 param(
@@ -166,9 +170,9 @@ $ErrorActionPreference = 'Continue'
 . $env:PI_MODULE
 $log = Join-Path $env:PI_TMP 'child-ndjson.log'
 Remove-Item $log -ErrorAction SilentlyContinue
-Open-ProgressLog -Json -ProgressJson -LogPath $log -Steps @('preflight','venv','deps','models')
-Write-Step -Step 'preflight' -State start
-Write-Step -Step 'preflight' -State ok -Seconds 1.2 -Msg 'инвентаризация: python 3.15 x64'
+Open-ProgressLog -Json -ProgressJson -LogPath $log -Steps @('python','venv','deps','models')
+Write-Step -Step 'python' -State start
+Write-Step -Step 'python' -State ok -Seconds 1.2 -Msg 'python 3.15 x64 найден'
 Write-Step -Step 'deps' -State start
 Write-Progress2 -Step 'deps' -Sub 'pip torch 2.15.0' -BytesDone 1288490188 -BytesTotal 2576980377 -EtaSec 360 -Msg 'torch'
 Start-Sleep -Milliseconds 600
@@ -221,7 +225,7 @@ if (Test-Path $logPath) {
     $want3 = @($lines3)
     if ($want3.Count -gt 0) { $want3 = @($want3[0..($want3.Count - 2)]) }
     Check 'лог = те же события, что в stdout' (([string]::Join("`n", $logLines)) -eq ([string]::Join("`n", $want3))) 'события разошлись'
-    Check 'лог в UTF-8 (кириллица читается)' ($logTxt -like '*инвентаризация: python 3.15 x64*') 'кириллица битая (не UTF-8?)'
+    Check 'лог в UTF-8 (кириллица читается)' ($logTxt -like '*python 3.15 x64 найден*') 'кириллица битая (не UTF-8?)'
 }
 
 # ============================================================ 4. -Json без -ProgressJson
@@ -261,8 +265,8 @@ Section '5. pretty: строка на месте (\r), формат [n/m]'
 $body5 = @'
 $ErrorActionPreference = 'Continue'
 . $env:PI_MODULE
-Open-ProgressLog -Steps @('preflight','deps','models')
-Write-Step -Step 'preflight' -State ok -Seconds 1.2 -Msg 'инвентаризация'
+Open-ProgressLog -Steps @('python','deps','models')
+Write-Step -Step 'python' -State ok -Seconds 1.2 -Msg 'python 3.15 x64 найден'
 Write-Step -Step 'deps' -State start
 Write-Progress2 -Step 'deps' -Sub 'pip torch 2.15.0' -BytesDone 1288490188 -BytesTotal 2576980377 -EtaSec 360 -Msg 'torch'
 Start-Sleep -Milliseconds 600
