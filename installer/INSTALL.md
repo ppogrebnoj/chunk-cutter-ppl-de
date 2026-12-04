@@ -1,7 +1,7 @@
 # Установка и управление (Windows x64)
 
 Текущий контракт. Версия MCP-сервера и релиза берётся из
-`MCP-chunk-cutter-ppl-de/version.json` (сейчас `4.1.1`).
+`MCP-chunk-cutter-ppl-de/version.json` (поле `server_version`).
 
 Этот файл, `requirements.txt` и `requirements.lock` лежат в `installer/`.
 `bootstrap.ps1.sha256` лежит рядом с `bootstrap.ps1` в корне; в релизе он публикуется
@@ -127,13 +127,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Yes
 зависимостей:
 
 ```powershell
-.\install.ps1 -Steps "python,git,deps,models,snippet" -Yes -Force
+.\install.ps1 -Steps "python,git,venv,deps,models,snippet" -Yes -Force
 ```
 
 Список шагов `-Steps` — строка через запятую; в PowerShell 7 её надо **закавычить**,
 иначе массив приходит одним аргументом и установщик отвечает «неизвестный шаг» (код `4`).
-Шаг `git` для ZIP-копии выполняет `git init`/`fetch`/`reset --mixed` в каталоге проекта
-и ставит `pre-commit` hook, поэтому запускать установщик можно из любого каталога.
+Шаг `git` для ZIP-копии выполняет `git init`/`fetch`/`reset --mixed` в каталоге проекта,
+а `pre-commit` hook ставит шаг `workspace`, поэтому запускать установщик можно из любого каталога.
 
 `install.ps1` — публичный интерфейс; `scripts/all.ps1` удалён, используйте `install.ps1`. Неизвестный параметр даёт код `4`.
 
@@ -154,9 +154,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Yes
 python -m pip install --dry-run --only-binary=:all: -r installer/requirements.lock
 ```
 
-`rc 0` = зависимости готовы. Если dry-run указывает на sdist, установщик называет пакет и
-возвращает `fix_cmd` (обновить пин до версии с колесом `cp315-win_amd64`; например,
-`PyYAML 6.0.4` подходит, `6.0.3` — нет).
+`rc 0` = зависимости готовы. Если dry-run указывает на sdist, обновите пин до версии
+с колесом `cp315-win_amd64` (например, `PyYAML 6.0.4` подходит, `6.0.3` — нет).
 
 ## 3. Машинный контракт
 
@@ -169,7 +168,7 @@ python -m pip install --dry-run --only-binary=:all: -r installer/requirements.lo
 | `-Yes` | разрешить установку системного софта и связанные шаги |
 | `-Check <область>` | только чтение: `inventory`, `doctor`, `models`, `acceptance`, `mcp_probe`, `server_check`, `plan`, `mcp`, `status`, `capabilities` |
 | `-Acceptance` | приёмка с F1 |
-| `-Json`, `-ProgressJson` | финальный JSON и NDJSON-поток в stdout (в файл поток пишется всегда). Для работы руками лучше без `-Json`: в этом режиме на экране живая строка прогресса |
+| `-Json`, `-ProgressJson` | финальный JSON и NDJSON-поток в stdout (в файл поток пишется всегда); взаимоисключающие, вместе — код `4`. Для работы руками лучше без `-Json`: в этом режиме на экране живая строка прогресса |
 | `-ProjectDir` | bootstrap-only: каталог разворачивания проекта, по умолчанию `%USERPROFILE%\chunk-cutter-ppl-de` |
 | `-ArtifactDir`, `-Python`, `-TargetDir`, `-ModelsDir` | каталоги и явный интерпретатор |
 | `-Models`, `-Steps`, `-Resume`, `-Force` | дополнительные процессоры, выбор/продолжение шагов |
@@ -211,8 +210,8 @@ python -m pip install --dry-run --only-binary=:all: -r installer/requirements.lo
 Прогресс виден двумя способами:
 
 - без `-Json` — обновляющаяся строка в консоли (`[7/11] deps · pip install · / · ETA …`);
-- `-Json -ProgressJson` — NDJSON-события в stdout, по одному на тик, с `AutoFlush`, то есть
-  в реальном времени, а не в конце.
+- `-ProgressJson` (без `-Json`) — NDJSON-события в stdout, по одному на тик, с `AutoFlush`,
+  то есть в реальном времени, а не в конце. `-Json -ProgressJson` вместе запрещены (код `4`).
 
 Каждый тик пульса пишется и в `.tmp\progress.ndjson` — это heartbeat. Потоки долгого
 подпроцесса идут в `<шаг>.stdout.log` / `<шаг>.stderr.log`; если шаг завис, пульс
@@ -222,10 +221,11 @@ python -m pip install --dry-run --only-binary=:all: -r installer/requirements.lo
 
 | Код | Значение | Действие агента |
 |---|---|---|
-| 0 | Установка завершена и проверена; регистрация MCP остаётся человеку | выполнить `next_action.command`, если заполнен |
-| 2 | Нужен компонент, автоматического пути нет | выполнить `blockers[].fix_cmd` |
-| 3 | Шаг упал, `retryable: true` | выполнить `next_action.command` |
-| 4 | Ошибка скрипта/среды, не-x64, неизвестный параметр | эскалация |
+| 0 | Установка завершена и проверена; регистрация MCP остаётся человеку | регистрация MCP по сниппету |
+| 1 | FAIL non-retryable: несовместимая версия или битая конфигурация | исправить причину из `steps[].detail` |
+| 2 | BLOCK: нужен компонент, автоматического пути нет | выполнить `steps[].next_cmd` |
+| 3 | FAIL retryable: шаг упал, можно повторить | повторить шаг (`-Resume`), `steps[].next_cmd` |
+| 4 | BROKEN: ошибка скрипта/среды, не-x64, неизвестный параметр | эскалация |
 | 5 | DELIVERY: исходник/ассет недоставлен до `installer\install.ps1` | повторить загрузку релиза |
 
 Каждый шаг автономен: падение одного не прерывает независимые шаги.
@@ -245,15 +245,11 @@ python -m pip install --dry-run --only-binary=:all: -r installer/requirements.lo
 - `inventory` не даёт ложных required-провалов (`project_venv=OK`);
 - хеш `bootstrap.ps1` из релиза совпадает с посчитанным локально; артефакты копируются вместе с хешами.
 
-Доказательство чистого прогона v4.0.6 — issue #14 и PR #15–#24 (артефакты, хеши
-и история исправлений там); отдельный отчёт в репозитории не хранится.
-Последняя проверка после чистки репозитория — attempt-6 (27.11.2026, `master @ b1e28fe`):
-`code=0`, 11/11 OK/SKIP, doctor 18/0/0, F1 `0.777 / 0.686`, `verify-run.py` 17/17
-(merge_gate не применялся: нет открытого PR); хеши и детали — комментарий в issue #14.
-Локальный runbook чистого прогона — `D:\common\PROMPT-clean-install.md` (вне репозитория):
-откат VM к `Snapshot 1`, bootstrap на чистой машине, сбор артефактов и `verify-run.py`.
-Проверка выполняется по запросу; результат фиксируется в issue #14. Доступы к VM хранятся
-только в локальном runbook, в репозиторий не переносятся.
+Доказательства чистых прогонов (артефакты, хеши, история исправлений) — issues #14 и #45;
+отдельный отчёт в репозитории не хранится. Локальный runbook чистого прогона —
+`D:\common\PROMPT-clean-install.md` (вне репозитория): откат VM, bootstrap на чистой машине,
+сбор артефактов. Проверка выполняется по запросу; результат фиксируется в issue #14.
+Доступы к VM хранятся только в локальном runbook, в репозиторий не переносятся.
 
 `-Resume` — только продолжение после сбоя; отчёт с шагами `resume: already done` **не является
 доказательством чистого прогона**.
@@ -262,16 +258,13 @@ python -m pip install --dry-run --only-binary=:all: -r installer/requirements.lo
 `<шаг>.stdout.log` и `<шаг>.stderr.log` (потоки процесса по отдельности, наполняются
 по ходу работы). По размеру этих файлов heartbeat показывает, что шаг жив.
 
-Структура шага: `id, status, seconds, phase, rc, detail, remedy, retryable, next_cmd, bytes`.
-Итог: `code, ok, arch, mode, mcp_registration, report_path,
-mcp_snippet_path, python_path, stanza_resources, steps[], blockers[], failures[],
-next_action, sizes, timings, acceptance`.
+Структура шага: `id, status, rc, detail, retryable, next_cmd, warnings`.
+Итог: `code, ok, phase, root, python, precheck_report, report, steps[]`.
 
 ## 4. Сеть, офлайн и объёмы
 
 Загрузки идут с ретраями, `-4`, `--http1.1`, `-C -`, фоллбэком `Invoke-WebRequest`,
-зеркалами (`HF_ENDPOINT`, `KI_DOWNLOAD_MIRRORS`) и проверкой SHA256. Preflight делает
-Range GET по фактическим ассетам. Обрывы TLS (`10054`, reset) переживаются повтором шага:
+зеркалами (`HF_ENDPOINT`, `KI_DOWNLOAD_MIRRORS`) и проверкой SHA256. Обрывы TLS (`10054`, reset) переживаются повтором шага:
 после `-Resume` готовые шаги дают `SKIP`, итоговый код остаётся `0`.
 
 Офлайн-набор (архив репозитория + колёса + модели + SHA256):
@@ -287,7 +280,7 @@ Range GET по фактическим ассетам. Обрывы TLS (`10054`,
 powershell -File installer\install_tools\offline_kit.ps1 -Action unpack -Archive <kit.zip> -TargetDir <каталог проекта> -Force
 ```
 
-Базовые объёмы фиксируются в полях отчёта `sizes`: пакеты ≈170 МБ, модели ≈315 МБ.
+Базовые объёмы: пакеты ≈170 МБ, модели ≈315 МБ.
 
 ## 5. MCP и приёмка
 
@@ -298,15 +291,14 @@ powershell -File installer\install_tools\offline_kit.ps1 -Action unpack -Archive
 пишет в журнал причину и фактический `RULE_ROOT`, а каждый ответ инструмента содержит
 поле `rule_status`.
 
-Шимы для запуска сервера и скриптов создаёт шаг `snippet` в корне проекта:
-`python.cmd` (cmd.exe) и `use.ps1` (PowerShell); оба подставляют `STANZA_RESOURCES_DIR`
-и абсолютный путь к интерпретатору из `.venv`. До установки их нет (они в `.gitignore`).
+Запуск скриптов — через `.venv\Scripts\python.exe`: дефолтный каталог моделей подставляет
+`_paths.py`, а `STANZA_RESOURCES_DIR` для сервера задаёт MCP-сниппет. Отдельных шимов нет.
 
 Проверка сервера без запущенного клиента:
 
 ```powershell
-.\python.cmd scripts\run_checks.py --check server_check --json
-.\python.cmd scripts\run_checks.py --check mcp_probe --json
+.\.venv\Scripts\python.exe scripts\run_checks.py --check server_check --json
+.\.venv\Scripts\python.exe scripts\run_checks.py --check mcp_probe --json
 ```
 
 Список инструментов сервера: `parse_german`, `segment_german`, `check_segmentation`,
@@ -333,8 +325,8 @@ powershell -File installer\install_tools\offline_kit.ps1 -Action unpack -Archive
 возвращают `2/BLOCK` с подсказкой повторить работу через `-Steps`.
 
 Шаг `venv` создаёт `.venv`, шаг `deps` ставит пакеты туда (`mode: "venv"`).
-`-Force` включает только потенциально разрушительные/сетевые операции: `git fetch` с таймаутом
-90 с и `git reset --mixed`, удаление моделей, uninstall. Для ZIP-копии без `.git` он **не нужен**:
+`-Force` включает потенциально разрушительные/сетевые операции: `git fetch` с таймаутом
+90 с и `git reset --mixed`. Удаление моделей и `.venv` — только `-Uninstall -Force`. Для ZIP-копии без `.git` он **не нужен**:
 `workspace` сам делает `git init`, добавляет `origin` и ставит хук
 `rule\git-hooks\pre-commit` (только LF). Повторный `models` при на месте даёт `SKIP`.
 
@@ -358,7 +350,7 @@ python -m compileall -q scripts rule bench MCP-chunk-cutter-ppl-de
 `-Check capabilities` совпадает с `docs/flags.json`, отчёт имеет обязательные поля, NDJSON построчно парсится, `-Resume` даёт
 `SKIP`, нормализация архитектуры работает.
 
-Версию релиза задаёт `installer/install_tools/release.ps1` из первого заголовка
+Версию релиза задаёт `installer/install_tools/release.ps1` из поля `server_version`
 `MCP-chunk-cutter-ppl-de/version.json`: тег `v<версия>`, ассеты `bootstrap.ps1`,
 `bootstrap.ps1.sha256`, `chunk-cutter-ppl-de-source.zip(.sha256)`.
 

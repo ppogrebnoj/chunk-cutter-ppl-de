@@ -72,7 +72,7 @@ function Show-FinalSummary {
     Say ('Проект:          ' + $Ctx.Root)
     Say ('Python:          ' + $py)
     Say ('Модели Stanza:   ' + $resources + '  [tokenize,mwt,pos,lemma,depparse]')
-    Say ('Запуск скриптов: .\python.cmd  /  .\use.ps1')
+    Say ('Запуск скриптов: .\.venv\Scripts\python.exe')
     Say ('MCP-сниппет:     ' + (Join-Path $Ctx.Root 'mcp-snippet.json'))
     Say ('Отчёт:           ' + (Join-Path $Artifact 'install-report.json'))
     Say ('Логи:            ' + (Join-Path $Artifact 'install.log'))
@@ -156,7 +156,7 @@ if ($MakeOfflineKit) {
     exit $LASTEXITCODE
 }
 if ($Uninstall) {
-    $targets = @('mcp-snippet.json','python.cmd','use.ps1')
+    $targets = @('mcp-snippet.json')
     foreach ($t in $targets) { $p = Join-Path $Root $t; if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue } }
     if ($Force) {
         foreach ($d in @('.venv','.stanza')) { $p = Join-Path $Root $d; if (Test-Path -LiteralPath $p) { try { Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction Stop } catch { Emit ([pscustomobject]@{ code = 2; ok = $false; detail = "busy: $p" }); exit 2 } } }

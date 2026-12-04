@@ -27,15 +27,14 @@ MANIFEST_NAMES = {c["name"] for c in json.loads(
 REGISTRY_CHECKS = set(json.loads(
     (ROOT / "docs" / "flags.json").read_text(encoding="utf-8"))["checks"])
 
-# --- PENDING: текущие расхождения, которые убирают Э2 (#61) / Э3 (#62) ---
-# (а) run_checks --check вне manifest: README:mcp (область оркестратора) -> Э2.
-PENDING_CHECK = {("README.md", "mcp")}
-# (б) несуществующие пути-шимы в код-спанах -> Э2.
-PENDING_PATH = {"python.cmd", "use.ps1"}
-# (в) удалённые обещания: token -> файлы, где они ещё легальны до Э2/Э3.
+# --- PENDING: расхождения, которые убирает Э3 (#62). Э2 (#61) уже очистил
+#     шимы python.cmd/use.ps1 и README --check mcp — их записи удалены. ---
+# (а) run_checks --check вне manifest: после Э2 нет.
+PENDING_CHECK = set()
+# (б) несуществующие пути-шимы в код-спанах: после Э2 нет.
+PENDING_PATH = set()
+# (в) удалённые обещания: token -> файлы, где они ещё легальны до Э3.
 PENDING_PROMISE = {
-    "python.cmd": {"README.md", "installer/INSTALL.md", "installer/install.ps1", ".gitignore"},
-    "use.ps1": {"README.md", "installer/INSTALL.md", "installer/install.ps1", ".gitignore"},
     "--self-test": {"rule/validator.py"},                    # Э3: docstring без флага
     "validator_v3": {"MCP-chunk-cutter-ppl-de/server.py"},   # Э3: мёртвый fallback
     "--soft-models": {"installer/lib/checks/doctor.py",

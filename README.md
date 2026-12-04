@@ -53,8 +53,8 @@ powershell -NoP -Exec Bypass -File .\bootstrap.ps1 -Yes -ProjectDir "D:\chunk-cu
 Установщик **не** меняет конфиг Pi. Если сервер не виден:
 
 ```powershell
-.\python.cmd scripts\run_checks.py --check mcp --json
-.\python.cmd scripts\run_checks.py --check mcp_probe --json
+.\install.ps1 -Check mcp -Json
+.\.venv\Scripts\python.exe scripts\run_checks.py --check mcp_probe --json
 ```
 
 ## Документы
@@ -77,9 +77,8 @@ powershell -NoP -Exec Bypass -File .\bootstrap.ps1 -Yes -ProjectDir "D:\chunk-cu
 
 ## Как запустить
 
-Используйте `.venv\Scripts\python.exe` вместо системного `python`. Шимы `python.cmd` (cmd.exe)
-и `use.ps1` (PowerShell) создаёт шаг `snippet` установщика; они не хранятся в репозитории
-и подставляют `STANZA_RESOURCES_DIR` и путь к интерпретатору из `.venv`.
+Используйте `.venv\Scripts\python.exe` вместо системного `python`. Дефолтный каталог
+моделей подставляет `_paths.py`, а `STANZA_RESOURCES_DIR` для сервера задаёт MCP-сниппет.
 
 ```bash
 # нарезать одно предложение / страницу (битый текст чистится автоматически)
