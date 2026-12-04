@@ -1,9 +1,16 @@
 ﻿#Requires -Version 5.1
 function Invoke-Step_python {
     param([object]$Ctx)
-    $info = Find-Python -Explicit $Ctx.Python -TargetDir $Ctx.TargetDir
+    $info = Find-Python -Explicit $Ctx.Python -TargetDir $Ctx.TargetDir -AllowUnusable:$Ctx.AllowUnusable
     if ($info -and $info.Usable) {
         return New-StepResult -Id 'python' -Status OK -Detail "Python $($info.Version) $($info.Bits)bit: $($info.Path)"
+    }
+    if ($info -and $Ctx.AllowUnusable) {
+        # Recoverable нестандартный Python (not-writable/pep668): продолжаем с предупреждением,
+        # не скачивая 3.15.2. Пригодность созданного venv проверит шаг venv.
+        return New-StepResult -Id 'python' -Status OK `
+            -Detail "Python $($info.Version) $($info.Bits)bit (unusable: $($info.Reason)); proceeding under -AllowUnusable: $($info.Path)" `
+            -Warnings @("python unusable: $($info.Reason); -AllowUnusable")
     }
     if (-not $Ctx.Yes) {
         $d = if ($info) { "found Python $($info.Version) but unusable: $($info.Reason)" } else { 'Python 3.15 x64 not found' }

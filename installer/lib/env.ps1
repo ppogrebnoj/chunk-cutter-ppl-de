@@ -183,7 +183,7 @@ function Find-Python {
         $info = Get-PythonInfo -Path $p
         if (-not $info) { continue }
         if ($AllowUnusable -or $info.Usable) { return $info }
-        # запоминаем первую непригодную находку для blockers[].fix_cmd, но продолжаем поиск
+        # запоминаем первую непригодную находку: её вернёт -AllowUnusable (recoverable случай)
         if (-not $firstBad) { $firstBad = $info }
     }
     return $firstBad

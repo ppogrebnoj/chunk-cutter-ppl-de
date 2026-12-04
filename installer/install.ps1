@@ -22,6 +22,7 @@ param(
     [string]$Steps = '',
     [switch]$Resume,
     [switch]$Force,
+    [switch]$AllowUnusable,
     [switch]$Uninstall,
     [switch]$MakeOfflineKit,
     [int]$Retries = 4
@@ -177,11 +178,12 @@ $artifact = if ($ArtifactDir) { $ArtifactDir } else { Join-Path $Root '.tmp' }
 if (-not [IO.Path]::IsPathRooted($artifact)) { $artifact = Join-Path $Root $artifact }
 try { Initialize-Artifacts -ArtifactDir $artifact | Out-Null } catch { Emit ([pscustomobject]@{ code = 4; ok = $false; detail = "artifacts: $_" }); exit 4 }
 
-$pyInfo = Find-Python -Explicit $Python -TargetDir $TargetDir
+$pyInfo = Find-Python -Explicit $Python -TargetDir $TargetDir -AllowUnusable:$AllowUnusable
 $ctx = [pscustomobject]@{
     Root = $Root; ArtifactDir = $artifact; Yes = [bool]$Yes; Force = [bool]$Force; Resume = [bool]$Resume
     Python = $Python; PythonPath = $(if ($pyInfo) { $pyInfo.Path } else { '' })
     TargetDir = $TargetDir; ModelsDir = $ModelsDir; Models = $Models; Retries = $Retries
+    AllowUnusable = [bool]$AllowUnusable
 }
 
 $stepIds = @($reg.steps)
