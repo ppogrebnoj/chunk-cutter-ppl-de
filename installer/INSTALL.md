@@ -279,6 +279,14 @@ python -m pip install --dry-run --only-binary=:all: -r installer/requirements.lo
 powershell -File installer\install_tools\offline_kit.ps1 -Action unpack -Archive <kit.zip> -TargetDir <каталог проекта> -Force
 ```
 
+Распаковка копирует исходники и модели, но **колёса не ставит автоматически** — они
+остаются в `<ArtifactDir>\offline-unpack\wheels` (по умолчанию `.tmp\offline-unpack\wheels`).
+Зависимости из набора ставятся вручную, офлайн (без сети):
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install --no-index --find-links .tmp\offline-unpack\wheels -r installer\requirements.lock
+```
+
 Базовые объёмы: пакеты ≈170 МБ, модели ≈315 МБ.
 
 ## 5. MCP и приёмка
