@@ -18,9 +18,10 @@ param(
 $ErrorActionPreference = 'Continue'
 $Repo = 'ppogrebnoj/chunk-cutter-ppl-de'
 # Тег, которому принадлежит этот bootstrap: standalone-ветка берёт парсер флагов
-# из своего тега, а не из master (иначе релиз берёт флаги будущей версии).
-$ReleaseTag = 'v4.1.1'
-$ReleaseBase = "https://github.com/$Repo/releases/latest/download"
+# и source.zip из своего тега, а не из master/latest (иначе релиз берёт флаги и
+# исходники будущей версии). Константа load-bearing — её охраняет check_release_assets.
+$ReleaseTag = 'v4.1.3'
+$ReleaseBase = "https://github.com/$Repo/releases/download/$ReleaseTag"
 # --retry-all-errors закрывает TLS-reset/10054, которые --retry не ловит.
 $CurlRetry = @('--retry', '4', '--retry-all-errors', '--retry-delay', '2',
                '--connect-timeout', '20', '-4', '--http1.1')

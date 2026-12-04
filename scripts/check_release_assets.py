@@ -16,7 +16,9 @@ source.zip собран до PR #15-#30. Проверяет через GitHub AP
 7. `RELEASE_BODY.md` опубликован ассетом;
 8. хеш bootstrap в теле релиза == digest ассета (без захардкоженного старого хеша);
 9. тело релиза не содержит удалённый код `6`, коды совпадают с docs/flags.json;
-10. сниппет в теле релиза копируем: `$b`/`$base`, две загрузки, проверка SHA256.
+10. сниппет в теле релиза копируем: `$b`/`$base`, две загрузки, проверка SHA256;
+11. `$ReleaseTag` в master bootstrap == expected_tag (same-tag пин load-bearing);
+12. ассет `chunk-cutter-ppl-de-source.zip.sha256` присутствует.
 
 Выход: 0 -- всё совпадает, 1 -- рассинхрон (нужно опубликовать
 новый релиз из master), 2 -- нет gh/сети/ошибка API.
@@ -105,6 +107,14 @@ def main() -> int:
     check(local_hash == want_in_file, "local bootstrap hash == bootstrap.ps1.sha256",
           f"file={want_in_file} local={local_hash}")
 
+    # Same-tag пин: bootstrap ставит исходники своего тега, поэтому $ReleaseTag
+    # обязан совпадать с версией version.json (иначе дрейф константы невидим).
+    boot_text = local_boot.decode("utf-8", errors="replace")
+    m_tag = re.search(r"\$ReleaseTag\s*=\s*'([^']+)'", boot_text)
+    boot_tag = m_tag.group(1) if m_tag else ""
+    check(boot_tag == expected_tag, "bootstrap $ReleaseTag == version.json",
+          f"bootstrap={boot_tag or 'н/д'} expected={expected_tag}")
+
     repo = args.repo or repo_slug()
     latest_args = [f"repos/{repo}/releases/latest",
                    "--jq", "{tag:.tag_name, body:.body, "
@@ -155,6 +165,7 @@ def main() -> int:
         check(False, "release bootstrap.ps1.sha256 asset exists", "ассет отсутствует")
 
     check("chunk-cutter-ppl-de-source.zip" in assets, "source.zip asset exists")
+    check("chunk-cutter-ppl-de-source.zip.sha256" in assets, "source.zip.sha256 asset exists")
     check("RELEASE_BODY.md" in assets, "RELEASE_BODY.md asset exists")
 
     # Тело релиза обязано быть сгенерировано из фактов, а не из старого шаблона.
