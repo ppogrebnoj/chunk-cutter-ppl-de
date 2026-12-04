@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stanza German MCP server (stdio).
+"""chunk-cutter-ppl-de MCP server (stdio).
 
 Локальный MCP-сервер для синтаксического анализа немецкого языка на базе
 Stanford Stanza 1.15.0 (CPU). Работает полностью офлайн: модели берутся из

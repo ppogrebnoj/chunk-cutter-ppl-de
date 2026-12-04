@@ -1,4 +1,4 @@
-# Stanza German — локальный MCP-сервер: разбор, нарезка на блоки, судья правила
+# chunk-cutter-ppl-de — локальный MCP-сервер: разбор, нарезка на блоки, судья правила
 
 Документация по библиотеке https://github.com/stanfordnlp/stanza
 
@@ -45,9 +45,14 @@ python MCP-chunk-cutter-ppl-de\server.py
 ```json
 {
   "mcpServers": {
-    "stanza": {
-      "command": "python",
-      "args": ["<PROJECT_ROOT>\\MCP-chunk-cutter-ppl-de\\server.py"]
+    "chunk-cutter-ppl-de": {
+      "command": "<PROJECT_ROOT>\\.venv\\Scripts\\python.exe",
+      "args": ["<PROJECT_ROOT>\\MCP-chunk-cutter-ppl-de\\server.py"],
+      "env": {
+        "RULE_ROOT": "<PROJECT_ROOT>\\rule",
+        "PYTHONUTF8": "1",
+        "STANZA_RESOURCES_DIR": "<PROJECT_ROOT>\\.stanza\\models"
+      }
     }
   }
 }
@@ -84,9 +89,6 @@ jagt die kleine Katze im Garten*» → клиент вызывает `parse_germ
 - **`tokens[]`** — параллельный список: один объект на каждый поверхностный
   токен (`id`, `text`, `is_mwt`, `word_ids`). Нужен для восстановления
   поверхностного текста/пунктуации и диапазона MWT.
-
-> Для K1-предложения Stanza MWT не даёт (TRUNC-цепь — отдельное правило);
-> MWT появляются при других конструкциях (например `im` → `in dem`).
 
 ## Судья правила: `RULE_ROOT`
 
