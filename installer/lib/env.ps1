@@ -2,8 +2,10 @@
 <#
     env.ps1 — единственный источник правды о среде (dot-source, без param-блока):
     архитектура, каталоги артефактов/моделей/установки Python, поиск интерпретатора,
-    STANZA_RESOURCES_DIR. install.ps1 и inventory.ps1 обязаны пользоваться
-    именно этой функцией поиска Python (Get-PythonInfo / Find-Python).
+    STANZA_RESOURCES_DIR. Кандидатов Python перечисляет только Get-PythonCandidates
+    (порядок FR-15, все версии, метки Source); install.ps1 и inventory.ps1 обязаны
+    пользоваться им: Find-Python фильтрует пригодный 3.15 для шагов установки,
+    inventory классифицирует все версии, Get-PythonInfo зондирует конкретный путь.
 
     Ничего не пишет: библиотека пригодна для -Check (режим только чтение).
 #>
@@ -214,7 +216,9 @@ function Get-PythonCandidates {
         $waPy = "$env:LOCALAPPDATA\Microsoft\WindowsApps\python.exe"
         if (Test-Path -LiteralPath $waPy) { Add-Cand $waPy $null 'PATH (ms-store алиас)' }
     }
-    return ,@($out.ToArray())
+    # Без запятой-обёртки: `,@(...)` дал бы двойной массив, и @(Get-PythonCandidates)
+    # вернул бы один элемент-массив вместо списка кандидатов.
+    return $out.ToArray()
 }
 
 function Find-Python {
