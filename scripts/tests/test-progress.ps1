@@ -3,11 +3,10 @@
     test-progress.ps1 — приёмка installer\lib\progress.ps1 (живой прогресс установщика).
 
         powershell -NoProfile -ExecutionPolicy Bypass -File scripts\tests\test-progress.ps1
-        powershell -NoProfile -ExecutionPolicy Bypass -File scripts\tests\test-progress.ps1 -Fast   # без замера на Z:
+        powershell -NoProfile -ExecutionPolicy Bypass -File scripts\tests\test-progress.ps1 -CI   # без timing-only проверок
 
     Что проверяется:
       1. Format-Bytes / Format-Eta — граничные случаи (0, 1.1e9, 2.4 ГБ, неизвестно -> …)
-      2. Measure-DirSize — сумма дерева, кэш (-MinIntervalSec) и -Force
       3. -Json -ProgressJson: NDJSON в stdout, построчно парсится ConvertFrom-Json, 9 полей,
          t в ISO-8601 UTC, никаких \r/ANSI/`\a, события дублируются в -Log (UTF-8)
       4. -Json без -ProgressJson: в stdout НОЛЬ событий (обратная совместимость CI), лог всё равно есть
@@ -15,7 +14,8 @@
       5b. живой сценарий: докачка 1.1 ГБ моделей (байты растут, pct и ETA считает сам модуль)
       6. троттлинг: 200 вызовов Write-Progress2 -> перерисовок много меньше 200, время не растёт линейно
       7. 1000 NDJSON-событий: время + контроль (столько же «пустых» вызовов PS)
-      8. медленный диск (Z:, VMware-шара): Measure-DirSize по дереву из ~500 файлов
+
+    Номера секций сохранены прежними (2 и 8 удалены вместе с мёртвой Measure-DirSize).
 
     Все дочерние процессы запускаются с перенаправлением stdout в файл, то есть заведомо в не-TTY —
     это и есть проверка «NDJSON валиден, когда stdout не консоль».
@@ -26,7 +26,6 @@
 #>
 [CmdletBinding()]
 param(
-    [switch]$Fast,         # пропустить замер на медленном диске Z:
     [switch]$CI            # пропустить timing-only проверки на hosted runner
 )
 
@@ -36,7 +35,7 @@ try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 $Root   = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)   # scripts\tests -> scripts -> корень проекта
 $Module = Join-Path $Root 'installer\lib\progress.ps1'
 $PSExe  = (Join-Path $PSHOME 'powershell.exe')
-$Tmp    = Join-Path ([System.IO.Path]::GetTempPath()) ('pi-progress-test-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+$Tmp    = Join-Path ([System.IO.Path]::GetTempPath()) ('progress-test-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 $null   = New-Item -ItemType Directory -Path $Tmp -Force
 
 $script:Pass = 0
@@ -83,8 +82,8 @@ function Get-Lines([string]$text) {
 }
 function Get-RawLines([string]$text) { return ,@($text -split "`n") }
 
-$env:PI_TMP    = $Tmp
-$env:PI_MODULE = $Module
+$env:PROG_TMP    = $Tmp
+$env:PROG_MODULE = $Module
 
 Write-Host ("модуль : " + $Module)
 Write-Host ("песочница: " + $Tmp)
@@ -130,45 +129,12 @@ foreach ($c in $fe) {
 Check 'Format-Eta 0.48 -> 0 с (дробное не теряется на ru-RU)' ((Format-Eta 0.48) -eq '0 с') ("получено '" + (Format-Eta 0.48) + "'")
 Check 'Format-Bytes 1.2e9 строкой -> 1.1 ГБ' ((Format-Bytes '1.2e9') -eq '1.1 ГБ') ("получено '" + (Format-Bytes '1.2e9') + "'")
 
-# ============================================================ 2. Measure-DirSize
-Section '2. Measure-DirSize: сумма дерева, кэш, -Force'
-$tree = Join-Path $Tmp 'tree'
-$null = New-Item -ItemType Directory -Path $tree -Force
-$blob = New-Object byte[] 4096
-for ($i = 0; $i -lt 20; $i++) {
-    $sub = Join-Path $tree ('d' + $i)
-    $null = New-Item -ItemType Directory -Path $sub -Force
-    for ($j = 0; $j -lt 25; $j++) { [System.IO.File]::WriteAllBytes((Join-Path $sub ('f' + $j + '.bin')), $blob) }
-}
-$files = @(Get-ChildItem -LiteralPath $tree -Recurse -File).Count
-$wantSize = [long]($files * 4096)
-$sw = [System.Diagnostics.Stopwatch]::StartNew()
-$sz1 = Measure-DirSize -Path $tree -Force
-$sw.Stop()
-Check ("Measure-DirSize: " + $files + " файлов = " + $wantSize + " байт") ($sz1 -eq $wantSize) ("получено " + $sz1)
-Write-Host ("       первый замер: " + [int]$sw.Elapsed.TotalMilliseconds + " мс")
-
-# дописываем 1024 байта: закэшированный ответ не должен их видеть, -Force — должен
-$one = Get-ChildItem -LiteralPath $tree -Recurse -File | Select-Object -First 1
-$fs = [System.IO.File]::Open($one.FullName, 'Append', 'Write')
-$null = $fs.Seek(0, 'End')
-$fs.Write($blob, 0, 1024)
-$fs.Close()
-$sz2 = Measure-DirSize -Path $tree
-$sz3 = Measure-DirSize -Path $tree -Force
-Check 'кэш: повторный вызов отдаёт прежний размер' ($sz2 -eq $sz1) ("получено " + $sz2 + ", ожидалось " + $sz1)
-Check '-Force: размер пересчитан (+1024)' ($sz3 -eq ($sz1 + 1024)) ("получено " + $sz3 + ", ожидалось " + ($sz1 + 1024))
-$sw2 = [System.Diagnostics.Stopwatch]::StartNew()
-$null = Measure-DirSize -Path $tree
-$sw2.Stop()
-Check 'кэш быстрее 50 мс' ($sw2.Elapsed.TotalMilliseconds -lt 50) ("время " + [int]$sw2.Elapsed.TotalMilliseconds + " мс")
-
 # ============================================================ 3. NDJSON в stdout
 Section '3. -Json -ProgressJson: NDJSON в stdout (не-TTY, перенаправление в файл)'
 $body3 = @'
 $ErrorActionPreference = 'Continue'
-. $env:PI_MODULE
-$log = Join-Path $env:PI_TMP 'child-ndjson.log'
+. $env:PROG_MODULE
+$log = Join-Path $env:PROG_TMP 'child-ndjson.log'
 Remove-Item $log -ErrorAction SilentlyContinue
 Open-ProgressLog -Json -ProgressJson -LogPath $log -Steps @('python','venv','deps','models')
 Write-Step -Step 'python' -State start
@@ -232,8 +198,8 @@ if (Test-Path $logPath) {
 Section '4. -Json без -ProgressJson: в stdout ноль событий'
 $body4 = @'
 $ErrorActionPreference = 'Continue'
-. $env:PI_MODULE
-$log = Join-Path $env:PI_TMP 'child-quiet.log'
+. $env:PROG_MODULE
+$log = Join-Path $env:PROG_TMP 'child-quiet.log'
 Remove-Item $log -ErrorAction SilentlyContinue
 Open-ProgressLog -Json -LogPath $log -Steps @('deps')
 Write-Step -Step 'deps' -State start
@@ -264,7 +230,7 @@ if (Test-Path $log4) {
 Section '5. pretty: строка на месте (\r), формат [n/m]'
 $body5 = @'
 $ErrorActionPreference = 'Continue'
-. $env:PI_MODULE
+. $env:PROG_MODULE
 Open-ProgressLog -Steps @('python','deps','models')
 Write-Step -Step 'python' -State ok -Seconds 1.2 -Msg 'python 3.15 x64 найден'
 Write-Step -Step 'deps' -State start
@@ -295,13 +261,13 @@ foreach ($l in ($r5.out -split "`r")) { if ($l.Trim().Length -gt 0) { Write-Host
 Section '5b. живой сценарий: докачка 1.1 ГБ моделей (pct и ETA считает модуль)'
 $body5b = @'
 $ErrorActionPreference = 'Continue'
-. $env:PI_MODULE
+. $env:PROG_MODULE
 $total = 1181116006
 Open-ProgressLog -Steps @('models')
 Write-Step -Step 'models' -State start
 for ($i = 1; $i -le 10; $i++) {
     $done = [long]($total * $i / 10)
-    Write-Progress2 -Step 'models' -Sub 'stanza de/default.zip' -BytesDone $done -BytesTotal $total -ThrottleMs 100
+    Write-Progress2 -Step 'models' -Sub 'stanza de' -BytesDone $done -BytesTotal $total -ThrottleMs 100
     Start-Sleep -Milliseconds 130
 }
 Write-Step -Step 'models' -State ok -Seconds 1.0 -Msg 'модели de в кэше'
@@ -322,7 +288,7 @@ Check 'демо: шаг закрыт OK' ($r5b.out.Contains('OK')) 'нет OK'
 Section '6. троттлинг: 200 вызовов Write-Progress2'
 $body6 = @'
 $ErrorActionPreference = 'Continue'
-. $env:PI_MODULE
+. $env:PROG_MODULE
 Open-ProgressLog -Steps @('deps')
 Write-Step -Step 'deps' -State start
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
@@ -333,7 +299,7 @@ Close-ProgressLog
 '@
 $body6b = @'
 $ErrorActionPreference = 'Continue'
-. $env:PI_MODULE
+. $env:PROG_MODULE
 Open-ProgressLog -Steps @('deps')
 Write-Step -Step 'deps' -State start
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
@@ -361,7 +327,7 @@ Write-Host ("       без троттлинга те же 200 вызовов: " 
 Section '7. 1000 NDJSON-событий (и контроль: столько же пустых вызовов PS)'
 $body7 = @'
 $ErrorActionPreference = 'Continue'
-. $env:PI_MODULE
+. $env:PROG_MODULE
 function Bare { param([string]$Step = "", [string]$Sub = "", [object]$Pct, [object]$BytesDone, [object]$BytesTotal, [object]$EtaSec, [string]$Msg = "", [int]$ThrottleMs = 500) $x = 1 }
 Open-ProgressLog -Json -ProgressJson -Steps @('deps')
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
@@ -403,7 +369,7 @@ Check 'без CR/ANSI/BEL на 1000 событий' ((-not $r7.out.Contains("`r"
 Section '7b. Write-ProgressPulse: спиннер в NDJSON'
 $body7b = @'
 $ErrorActionPreference = 'Continue'
-. $env:PI_MODULE
+. $env:PROG_MODULE
 Open-ProgressLog -Json -ProgressJson -Steps @('deps')
 Write-Step -Step 'deps' -State start
 for ($i = 0; $i -lt 8; $i++) {
@@ -429,7 +395,7 @@ Check ('пульс: 8 событий progress после step_start (' + $lines7
 Check ('пульс: все 4 символа |/-\') ($uniq7b.Count -eq 4) ('уникальных: ' + ($uniq7b -join ','))
 $body7c = @'
 $ErrorActionPreference = 'Continue'
-. $env:PI_MODULE
+. $env:PROG_MODULE
 Open-ProgressLog -Steps @('deps')
 Write-Step -Step 'deps' -State start
 Write-ProgressPulse -Step 'deps' -Sub 'pip install'
@@ -439,35 +405,6 @@ $r7c = Invoke-Child 'pulse-pretty' $body7c
 $hasSpin7c = @('|', '/', '-', '\') | Where-Object { $r7c.out.Contains($_) }
 Check 'pretty-пульс: нет «…%»' (-not $r7c.out.Contains('…%')) ($r7c.out -replace "`r", ' | ')
 Check 'pretty-пульс: есть спиннер' (@($hasSpin7c).Count -gt 0) ($r7c.out -replace "`r", ' | ')
-
-# ============================================================ 8. медленный диск Z:
-Section '8. Measure-DirSize на медленном диске Z: (VMware-шара), ~500 файлов'
-if ($Fast) {
-    Write-Host '  пропущено (-Fast)'
-} else {
-    $zd = Join-Path $Root '.pi-tmp\zdisk'
-    if (Test-Path $zd) { Remove-Item -LiteralPath $zd -Recurse -Force }
-    $null = New-Item -ItemType Directory -Path $zd -Force
-    for ($i = 0; $i -lt 20; $i++) {
-        $sub = Join-Path $zd ('d' + $i)
-        $null = New-Item -ItemType Directory -Path $sub -Force
-        for ($j = 0; $j -lt 25; $j++) { [System.IO.File]::WriteAllBytes((Join-Path $sub ('f' + $j + '.bin')), $blob) }
-    }
-    $zfiles = @(Get-ChildItem -LiteralPath $zd -Recurse -File).Count
-    $sw = [System.Diagnostics.Stopwatch]::StartNew()
-    $zsz = Measure-DirSize -Path $zd -Force
-    $sw.Stop()
-    $zms1 = $sw.Elapsed.TotalMilliseconds
-    $sw2 = [System.Diagnostics.Stopwatch]::StartNew()
-    $zsz2 = Measure-DirSize -Path $zd
-    $sw2.Stop()
-    $zms2 = $sw2.Elapsed.TotalMilliseconds
-    Write-Host ("       Z: файлов " + $zfiles + ", байт " + $zsz + ", первый замер " + [int]$zms1 + " мс, из кэша " + [int]$zms2 + " мс")
-    Check ('Z: сумма совпала (' + $zsz + ' байт)') ($zsz -eq [long]($zfiles * 4096)) ("получено " + $zsz)
-    Check ('Z: кэш не медленнее полного обхода (' + [int]$zms2 + ' vs ' + [int]$zms1 + ' мс)') ($zms2 -le ($zms1 + 150)) ("кэш " + [int]$zms2 + " мс, обход " + [int]$zms1 + " мс")
-    Check 'Z: замер уложился в 5 с' ($zms1 -lt 5000) ("время " + [int]$zms1 + " мс")
-    Remove-Item -LiteralPath $zd -Recurse -Force
-}
 
 # ============================================================ итог
 Write-Host ""
