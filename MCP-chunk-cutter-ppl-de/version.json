@@ -1,4 +1,4 @@
 {
-  "server_version": "4.1.3",
-  "note": "4.1.3: bootstrap ставит исходники своего тега (same-tag source), $ReleaseTag охраняется гейтом check_release_assets; приёмка гейтит публикацию релиза; двухуровневый CI (дешёвый unittest на каждое изменение, дорогой full по событию); docs приведены в соответствие с кодом, убраны обещания шимов; удалён мёртвый код и ложные зелёные проверки (#60–#63)."
+  "server_version": "4.1.4",
+  "note": "4.1.4: удалены зарезервированные флаги Repair/Update/CheckUpdates/RaisePython — явный вызов на публичных входах теперь 4/BROKEN вместо 2/BLOCK, реестр -Check capabilities сокращён на 4 флага; офлайн-кнопки OfflineKit/MakeOfflineKit сохранены (#64)."
 }
