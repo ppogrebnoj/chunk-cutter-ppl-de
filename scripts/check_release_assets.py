@@ -90,12 +90,15 @@ def tag_state(repo: str, name: str) -> bool | None:
     безопаснее, чем дать ложный красный. 404 — это настоящий дрейф, ждать нечего.
     """
     def classify(exc: Exception) -> bool | None:
+        # Только явный HTTP 404: голое «Not Found» от другого ресурса/слоя не должно
+        # трактоваться как «тега нет» (тогда мы бы не ждали публикацию).
         msg = str(exc)
-        if re.search(r"HTTP\s*404|Not Found", msg, re.IGNORECASE):
+        if re.search(r"HTTP\s*404", msg, re.IGNORECASE):
             return False
         return None
 
-    # 404 не ретраим (ждать бессмысленно); сетевой сбой — один повтор с ретраями.
+    # 404 не ретраим (ждать бессмысленно); сетевой сбой — один повторный раунд
+    # (3 попытки с внутренними паузами 2 с), затем None = «неизвестно, ждём».
     for attempts in (1, 3):
         try:
             gh_json([f"repos/{repo}/git/ref/tags/{name}"], attempts=attempts)

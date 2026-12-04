@@ -26,10 +26,25 @@ class TagStateTest(unittest.TestCase):
             self.assertIs(C.tag_state("o/r", "v1"), True)
 
     def test_tag_absent_404(self):
-        for msg in ("gh: Not Found (HTTP 404)", "HTTP 404: Not Found", "not found"):
+        for msg in ("gh: Not Found (HTTP 404)", "HTTP 404: Not Found", "HTTP 404"):
             with self.subTest(msg=msg):
                 with mock.patch.object(C, "gh_json", side_effect=RuntimeError(msg)):
                     self.assertIs(C.tag_state("o/r", "v1"), False)
+
+    def test_bare_not_found_is_not_treated_as_absent(self):
+        # Голое «Not Found» без HTTP 404 — не повод не ждать публикацию.
+        with mock.patch.object(C, "gh_json", side_effect=RuntimeError("Not Found")):
+            self.assertIsNone(C.tag_state("o/r", "v1"))
+
+    def test_404_is_not_retried(self):
+        with mock.patch.object(C, "gh_json", side_effect=RuntimeError("gh: Not Found (HTTP 404)")) as gh:
+            self.assertIs(C.tag_state("o/r", "v1"), False)
+        self.assertEqual(gh.call_count, 1)
+
+    def test_transient_gets_one_retry_round(self):
+        with mock.patch.object(C, "gh_json", side_effect=RuntimeError("dial tcp: reset")) as gh:
+            self.assertIsNone(C.tag_state("o/r", "v1"))
+        self.assertEqual(gh.call_count, 2)
 
     def test_api_unknown_is_none(self):
         with mock.patch.object(C, "gh_json", side_effect=RuntimeError("dial tcp: connection refused")):
@@ -58,7 +73,10 @@ class WaitForReleaseTest(unittest.TestCase):
         def fetch():
             if error is not None:
                 raise RuntimeError(error)
-            return seq.pop(0) if len(seq) > 1 else seq[0]
+            item = seq.pop(0) if len(seq) > 1 else seq[0]
+            if isinstance(item, Exception):
+                raise item
+            return item
 
         release, attempts, reason = C.wait_for_release(
             fetch, "v1", grace, poll, in_flight,
@@ -100,6 +118,23 @@ class WaitForReleaseTest(unittest.TestCase):
         self.assertEqual(attempts, 1)
         self.assertEqual(clock.slept, [])
         self.assertEqual(reason, "403")
+
+    def test_in_flight_unknown_waits(self):
+        # None (gh молчит) не равен False: ждём публикацию.
+        release, attempts, _, clock, _ = self._wait(
+            [{"tag": "v0"}, {"tag": "v1"}], grace=600, in_flight=None)
+        self.assertEqual(release["tag"], "v1")
+        self.assertEqual(attempts, 2)
+        self.assertEqual(clock.slept, [20])
+
+    def test_error_after_success_keeps_last_value(self):
+        # Ошибка на втором опросе не затирает уже полученный release.
+        release, attempts, reason, clock, _ = self._wait(
+            [{"tag": "v0"}, RuntimeError("boom")], grace=10, poll=20)
+        self.assertEqual(release["tag"], "v0")
+        self.assertEqual(attempts, 2)
+        self.assertEqual(clock.slept, [20])
+        self.assertEqual(reason, "boom")
 
 
 if __name__ == "__main__":
