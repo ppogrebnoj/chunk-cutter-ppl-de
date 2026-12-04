@@ -239,7 +239,7 @@ python -m pip install --dry-run --only-binary=:all: -r installer/requirements.lo
 
 Честный чистый прогон (без `-Resume` и без ручных действий) должен удовлетворить чек-листу:
 
-- 11 шагов из `docs/flags.json` (`winget,powershell,python,git,workspace,venv,deps,models,snippet,doctor,acceptance`) присутствуют в отчёте, каждый `OK` или `SKIP`, итог `code=0`;
+- все шаги из реестра `docs/flags.json` (`steps`) присутствуют в отчёте, каждый `OK` или `SKIP`, итог `code=0`;
 - `stderr` пуст, `progress.ndjson` построчно парсится, `mcp-snippet.json` есть и в артефактах, и в корне;
 - `doctor` — 18 OK / 0 WARN / 0 FAIL, `acceptance` — `PASS`, F1 `0.777 / 0.686`;
 - `inventory` не даёт ложных required-провалов (`project_venv=OK`);

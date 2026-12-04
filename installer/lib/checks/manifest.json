@@ -57,7 +57,7 @@
       "requires": ["python315_x64", "venv", "models"],
       "status_map": {"0": "OK", "1": "FAIL", "2": "BLOCK"},
       "callers": ["manual CLI", "acceptance.py"],
-      "notes": "iz smoke.yml убран; release-шаг — отдельная задача"
+      "notes": "в smoke.yml не гоняется (дорогой); выполняется через acceptance.py, который гейтит публикацию в release.yml"
     },
     {
       "name": "server_check",
