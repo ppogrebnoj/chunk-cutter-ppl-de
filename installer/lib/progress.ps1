@@ -29,14 +29,13 @@
     Событие (все поля присутствуют всегда, неизвестное = null):
       {"t":"2026-11-19T15:00:00Z","ev":"progress","step":"deps","sub":"pip torch","pct":43,
        "bytes":1288490188,"total":2576980377,"eta":360,"msg":"…"}
-      ev: progress | step_start | step_ok | step_skip | step_fail | plan
+      ev: progress | step_start | step_ok | step_skip | step_fail
 
     Производительность (PS 5.1: ConvertTo-Json ~1 мс, вызов функции ~1 мс — на событие это дорого):
       - JSON события собирается строкой вручную (в 20 раз быстрее ConvertTo-Json);
       - горячий путь Write-Progress2 не вызывает ни функций, ни скрипт-блоков;
       - ndjson пишется через буферизованный writer (flush не чаще 10 раз в секунду и на Close);
-      - Write-Progress2 печатает не чаще ThrottleMs (кроме смены шага/подшага);
-      - Measure-DirSize кэширует замер (-MinIntervalSec, по умолчанию 2 с).
+      - Write-Progress2 печатает не чаще ThrottleMs (кроме смены шага/подшага).
     Итог: 1000 событий < 1 с, один прогон установщика добавляет к шагам ≤ 5%.
 
     Все функции ничего не возвращают в конвейер: иначе их вывод попал бы в stdout и сломал NDJSON.
@@ -68,7 +67,6 @@ $script:Prog = @{
     Rate       = 0.0          # байт/сек по дельте последних двух замеров
     LastBytes  = $null
     LastTick   = 0
-    SizeCache  = @{}          # путь -> @{ t = ticks; bytes = long } для Measure-DirSize
     Open       = $false
 }
 
@@ -132,7 +130,6 @@ function Open-ProgressLog {
         [switch]$ProgressJson,
         [string]$LogPath = "",
         [string[]]$Steps = @(),      # объявленный план шагов — из него берётся [n/m]
-        [int]$TotalSteps = 0,        # если плана нет, но известно число шагов
         [string]$EventFile = ''      # файл NDJSON-событий (всегда, независимо от -ProgressJson)
     )
 
@@ -163,9 +160,7 @@ function Open-ProgressLog {
     $script:Prog.EventFile  = if ($EventFile) { [string]$EventFile } else { '' }
     $script:Prog.Plan       = @()
     foreach ($s in $Steps) { $script:Prog.Plan += [string]$s }
-    if ($script:Prog.Plan.Count -gt 0) { $script:Prog.TotalSteps = $script:Prog.Plan.Count }
-    elseif ($TotalSteps -gt 0)         { $script:Prog.TotalSteps = $TotalSteps }
-    else                               { $script:Prog.TotalSteps = 0 }
+    $script:Prog.TotalSteps = $script:Prog.Plan.Count
     $script:Prog.Counter    = 0
     $script:Prog.CurStep    = ''
     $script:Prog.CurIdx     = 0
@@ -183,7 +178,6 @@ function Open-ProgressLog {
     $script:Prog.Rate       = 0.0
     $script:Prog.LastBytes  = $null
     $script:Prog.LastTick   = 0
-    $script:Prog.SizeCache  = @{}
     $script:Prog.Open       = $true
     return
 }
@@ -192,7 +186,7 @@ function Open-ProgressLog {
 function Write-Step {
     param(
         [Parameter(Mandatory = $true)][string]$Step,
-        [ValidateSet('start', 'ok', 'skip', 'fail', 'plan')][string]$State = 'start',
+        [ValidateSet('start', 'ok', 'skip', 'fail')][string]$State = 'start',
         [object]$Seconds,              # не задано = $null или отрицательное
         [string]$Msg = ""
     )
@@ -206,13 +200,11 @@ function Write-Step {
         'ok'    { 'step_ok' }
         'skip'  { 'step_skip' }
         'fail'  { 'step_fail' }
-        default { 'plan' }
     }
     $label = switch ($State) {
         'ok'    { 'OK' }
         'skip'  { 'SKIP' }
         'fail'  { 'FAIL' }
-        'plan'  { 'PLAN' }
         default { '' }
     }
 
@@ -434,42 +426,6 @@ function Close-ProgressLog {
     }
     $script:Prog.Open = $false
     return
-}
-
-# ---------------------------------------------------------------- 5. размер дерева
-function Measure-DirSize {
-    param(
-        [string]$Path,
-        [double]$MinIntervalSec = 2.0,   # кэш последнего замера: не чаще, чем раз в N секунд
-        [switch]$Force                   # игнорировать кэш
-    )
-
-    if (-not $Path) { return [long]0 }
-    $key = [string]$Path
-    $key = $key.TrimEnd('\', '/').ToLower()
-    $now = [DateTime]::UtcNow.Ticks
-    if (-not $Force) {
-        $c = $script:Prog.SizeCache[$key]
-        if ($null -ne $c -and (($now - $c.t) / 10000000.0) -lt $MinIntervalSec) { return [long]$c.bytes }
-    }
-
-    # обход без Get-ChildItem: по каталогу, ошибки доступа не роняют замер
-    $sum   = [long]0
-    $stack = New-Object System.Collections.Generic.Stack[string]
-    $stack.Push($Path)
-    while ($stack.Count -gt 0) {
-        $dir = $stack.Pop()
-        try {
-            foreach ($fi in [System.IO.DirectoryInfo]::new($dir).EnumerateFiles()) {
-                try { $sum += [long]$fi.Length } catch { }
-            }
-        } catch { }
-        try {
-            foreach ($sd in [System.IO.DirectoryInfo]::new($dir).EnumerateDirectories()) { $stack.Push($sd.FullName) }
-        } catch { }
-    }
-    $script:Prog.SizeCache[$key] = @{ t = $now; bytes = $sum }
-    return $sum
 }
 
 # ---------------------------------------------------------------- 6. «1.2 ГБ» / «6 мин»
