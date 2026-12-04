@@ -362,7 +362,7 @@ python -m compileall -q scripts rule bench MCP-chunk-cutter-ppl-de
 ## 8. Регулярная проверка обновлений (deps-watch)
 
 Workflow `.github/workflows/deps-watch.yml` раз в неделю (пн 06:00 UTC) или по кнопке
-`workflow_dispatch` собирает отчёт по **всем 62 позициям** `installer/requirements.lock`:
+`workflow_dispatch` собирает отчёт по **всем позициям** `installer/requirements.lock`:
 `current` ↔ `latest` с PyPI и отдельный блок колёс под Python 3.15 `win_amd64`.
 Никаких триггеров `push`/`pull_request`, коммитов и авто-PR: это info-прогон.
 
