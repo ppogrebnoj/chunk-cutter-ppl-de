@@ -136,51 +136,96 @@ function Get-PythonInfo {
     }
 }
 
-function Find-Python {
-    param([string]$Explicit = '', [string]$TargetDir = '', [switch]$AllowUnusable)
-    $cands = New-Object System.Collections.Generic.List[string]
-    if ($Explicit) { $cands.Add($Explicit) }
-    # реестр per-user / machine: единственный надёжный признак «установлен официальным инсталлятором»
-    foreach ($hive in @('HKCU:\Software\Python\PythonCore\3.15\InstallPath',
-                        'HKLM:\SOFTWARE\Python\PythonCore\3.15\InstallPath',
-                        'HKLM:\SOFTWARE\WOW6432Node\Python\PythonCore\3.15\InstallPath')) {
+function Get-PythonCandidates {
+    <#
+    Общий перечислитель кандидатов Python — единственный источник списка путей
+    для Find-Python (шаги установки) и inventory.ps1 (диагностика всех версий).
+
+    Порядок FR-15: py -0p -> реестр PythonCore (все подразделы и версии) ->
+    стандартные пути -> PATH (только с -IncludePath).
+    Возвращает объекты { Path; Source; Is315 }, где Is315: $true / $false /
+    $null = версия неизвестна до зонда (PATH, явный -Python).
+
+    Зондов python НЕ запускает (кроме однократного `py -0p`): бюджет зондов
+    остаётся у потребителя (Get-PythonInfo / Get-InvPyProbe). Ничего не пишет.
+    #>
+    param([string]$Explicit = '', [string]$TargetDir = '', [switch]$IncludePath)
+    $out = New-Object System.Collections.Generic.List[object]
+    $seen = @{}
+    function Add-Cand {
+        param([string]$Path, $Is315, [string]$Source)
+        if (-not $Path) { return }
+        $k = "$Path".ToLowerInvariant()
+        if ($seen.ContainsKey($k)) { return }
+        $seen[$k] = $true
+        $out.Add([pscustomobject]@{ Path = "$Path"; Source = $Source; Is315 = $Is315 })
+    }
+
+    if ($Explicit) { Add-Cand $Explicit $null 'явный -Python' }
+
+    # 1. py -0p: все строки, все версии (метка 3.15 — из самой строки)
+    if (Get-Command py -ErrorAction SilentlyContinue) {
         try {
-            $key = Get-ItemProperty -LiteralPath $hive -ErrorAction Stop
-            foreach ($v in @($key.'ExecutablePath', $key.'(default)', $key.InstallPath)) {
-                if (-not $v) { continue }
-                if ($v -match 'python(?:\.exe)?$') {
-                    $p = "$v"
-                    if ($p -notmatch '\.exe$') { $p = Join-Path $p 'python.exe' }
-                    $cands.Add($p)
-                } elseif (Test-Path -LiteralPath (Join-Path "$v" 'python.exe')) {
-                    $cands.Add((Join-Path "$v" 'python.exe'))
-                }
+            foreach ($line in @(& py -0p 2>$null)) {
+                $m = [regex]::Match("$line", '([A-Za-z]:\\[^\r\n"]*\.exe)')
+                if (-not $m.Success) { continue }
+                Add-Cand $m.Groups[1].Value.Trim() ("$line" -match '-V:\s*3\.15') 'py -0p'
             }
         } catch { }
     }
-    try {
-        foreach ($line in (& py -0p 2>$null)) {
-            if ("$line" -match '-V:3\.15' -and "$line" -match 'python\.exe') {
-                $cands.Add((("$line" -split '\s+')[-1]).Trim())
+
+    # 2. реестр PythonCore: HKCU/HKLM/WOW6432Node, все версии, все подразделы.
+    #    Значения ExecutablePath/(default)/InstallPath — как читал Find-Python.
+    foreach ($h in @('HKCU:\Software\Python\PythonCore',
+                     'HKLM:\SOFTWARE\Python\PythonCore',
+                     'HKLM:\SOFTWARE\WOW6432Node\Python\PythonCore')) {
+        if (-not (Test-Path $h)) { continue }
+        foreach ($k in @(Get-ChildItem $h -ErrorAction SilentlyContinue)) {
+            $is315 = ("$($k.PSChildName)" -match '^3\.15')
+            foreach ($sub in @(Get-ChildItem $k.PSPath -ErrorAction SilentlyContinue)) {
+                try { $key = Get-ItemProperty -LiteralPath $sub.PSPath -ErrorAction Stop } catch { continue }
+                foreach ($v in @($key.'ExecutablePath', $key.'(default)', $key.InstallPath)) {
+                    if (-not $v) { continue }
+                    if ("$v" -match 'python(?:\.exe)?$') {
+                        $p = "$v"
+                        if ($p -notmatch '\.exe$') { $p = Join-Path $p 'python.exe' }
+                        Add-Cand $p $is315 'реестр PythonCore'
+                    } elseif (Test-Path -LiteralPath (Join-Path "$v" 'python.exe')) {
+                        Add-Cand (Join-Path "$v" 'python.exe') $is315 'реестр PythonCore'
+                    }
+                }
             }
         }
-    } catch { }
-    try {
-        $p = (& python -c "import sys;print(sys.executable)" 2>$null | Select-Object -First 1)
-        if ($p) { $cands.Add(("$p".Trim())) }
-    } catch { }
-    if (-not $TargetDir) { $TargetDir = Get-DefaultTargetDir }
-    $cands.Add((Join-Path $TargetDir 'python.exe'))
-    $cands.Add((Join-Path $env:LOCALAPPDATA 'Programs\Python\Python315\python.exe'))
-    $cands.Add('C:\Program Files\Python315\python.exe')
-    $cands.Add('C:\Program Files\Python\Python315\python.exe')
+    }
 
-    $seen = @{}
+    # 3. стандартные пути (TargetDir — только для шагов установки)
+    if ($TargetDir) { Add-Cand (Join-Path $TargetDir 'python.exe') $true 'стандартный путь' }
+    foreach ($p in @((Join-Path $env:LOCALAPPDATA 'Programs\Python\Python315\python.exe'),
+                     'C:\Program Files\Python315\python.exe',
+                     'C:\Program Files\Python\Python315\python.exe')) {
+        Add-Cand $p $true 'стандартный путь'
+    }
+
+    # 4. PATH: без запуска python (Get-Command), плюс ms-store алиас как отдельный кандидат
+    if ($IncludePath) {
+        $pathPy = ''
+        try { $pathPy = [string](Get-Command python -ErrorAction SilentlyContinue).Source } catch { }
+        if ($pathPy) { Add-Cand $pathPy $null 'PATH' }
+        $waPy = "$env:LOCALAPPDATA\Microsoft\WindowsApps\python.exe"
+        if (Test-Path -LiteralPath $waPy) { Add-Cand $waPy $null 'PATH (ms-store алиас)' }
+    }
+    return ,@($out.ToArray())
+}
+
+function Find-Python {
+    param([string]$Explicit = '', [string]$TargetDir = '', [switch]$AllowUnusable)
+    if (-not $TargetDir) { $TargetDir = Get-DefaultTargetDir }
     $firstBad = $null
-    foreach ($p in $cands) {
-        if (-not $p -or $seen.ContainsKey($p.ToLowerInvariant())) { continue }
-        $seen[$p.ToLowerInvariant()] = $true
-        $info = Get-PythonInfo -Path $p
+    foreach ($c in (Get-PythonCandidates -Explicit $Explicit -TargetDir $TargetDir -IncludePath)) {
+        # Шаги установки: только ветка 3.15 (поведение прежнее). Is315=$null — версия
+        # неизвестна до зонда (PATH/явный путь), такие кандидаты зондируются как раньше.
+        if ($c.Is315 -eq $false) { continue }
+        $info = Get-PythonInfo -Path $c.Path
         if (-not $info) { continue }
         if ($AllowUnusable -or $info.Usable) { return $info }
         # запоминаем первую непригодную находку: её вернёт -AllowUnusable (recoverable случай)

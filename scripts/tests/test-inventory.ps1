@@ -6,12 +6,12 @@
 
     Что проверяет:
       1. dot-source определяет Get-Inventory; ответ {code,elapsed,items};
-      2. структура: 19 фиксированных имён, need/status из списка контракта, 7 полей у каждой позиции;
+      2. структура: 18 фиксированных имён, need/status из списка контракта, 7 полей у каждой позиции;
       3. никаких ложных OK: у OK есть версия или путь; у MISSING пустые version/path;
          у MISSING/WRONG/BASE_ONLY/LOW/PARTIAL/UNKNOWN есть fix; fix — одна строка;
       4. code = 0/2/4 и согласован с позициями (2, если есть блокирующая required);
       5. FR-15: запуск с урезанным PATH ('C:\Windows\System32;C:\Windows') даёт те же статусы;
-      6. -Json: вывод парсится ConvertFrom-Json, items.Count = 19, код процесса = code;
+      6. -Json: вывод парсится ConvertFrom-Json, items.Count = 18, код процесса = code;
       7. -RequiredOnly: только required, code не меняется;
       8. -NoNetwork: сеть = NOTE с текстом «как проверить руками»;
       9. GH_TOKEN не утекает в вывод (маскируется github_pat_***, печатается только длина);
@@ -63,7 +63,7 @@ function Check([string]$Name, [bool]$Ok, [string]$Detail) {
 
 $expectedNames = @(
     "shell", "rights", "python", "pip", "venv", "git", "gh", "GH_TOKEN", "winget", "msvc_vctools",
-    "freespace_C", "freespace_Z", "project_disk", "network", "mcp_client", "project_venv",
+    "freespace_C", "project_disk", "network", "mcp_client", "project_venv",
     "stanza_cache", "hf_cache", "pip_cache"
 )
 $allowedStatus = @(
@@ -128,7 +128,7 @@ $inv = $run.obj
 $items = @($inv.items)
 
 Check "ответ {code,elapsed,items}" (($null -ne $inv.code) -and ($null -ne $inv.elapsed) -and ($null -ne $inv.items)) ("code={0} elapsed={1} items={2}" -f $inv.code, $inv.elapsed, $items.Count)
-Check "состав = 19 фиксированных позиций" ($items.Count -eq 19) ("получено {0}" -f $items.Count)
+Check "состав = 18 фиксированных позиций" ($items.Count -eq 18) ("получено {0}" -f $items.Count)
 
 $names = @($items | ForEach-Object { $_.name })
 $namesOk = ($names.Count -eq $expectedNames.Count)
@@ -315,7 +315,7 @@ try { $parsed = ($jsonRun.text | ConvertFrom-Json) } catch { }
 Check "-Json: вывод парсится ConvertFrom-Json" ($null -ne $parsed) ("rc={0}" -f $jsonRun.rc)
 Check "-Json: ровно один JSON, без таблицы" ((("$($jsonRun.text)").TrimStart().StartsWith("{")) -and ("$($jsonRun.text)" -notmatch "ИНВЕНТАРИЗАЦИЯ")) ("первый символ '{', таблицы нет")
 if ($parsed) {
-    Check "-Json: items.Count = 19" (@($parsed.items).Count -eq 19) ("{0}" -f @($parsed.items).Count)
+    Check "-Json: items.Count = 18" (@($parsed.items).Count -eq 18) ("{0}" -f @($parsed.items).Count)
     Check "-Json: code совпадает с dot-source" ($parsed.code -eq $inv.code) ("file code={0}, dot-source code={1}" -f $parsed.code, $inv.code)
     Check "-Json: есть elapsed" ($null -ne $parsed.elapsed) ("elapsed={0}" -f $parsed.elapsed)
     Check "-Json: код выхода процесса = code" ($jsonRun.rc -eq $parsed.code) ("rc={0}" -f $jsonRun.rc)
@@ -386,11 +386,11 @@ Check "-Quiet + -Log: в stdout ничего лишнего" (($dsOutC -join "")
 Check "-Quiet + -Log: лог записан" (($quietLogOk) -and ($quietLogText -match "ИНВЕНТАРИЗАЦИЯ") -and ($quietLogText.Length -gt 100)) ("{0} байт" -f $quietLogText.Length)
 if ($quietLogOk) { Remove-Item -LiteralPath $quietLog -Force -ErrorAction SilentlyContinue }
 
-# D) -Quiet возвращает объект с 19 позициями
+# D) -Quiet возвращает объект с 18 позициями
 $dsCmdD = '$global:KI_LIB_ONLY = $true; . ' + $invQ + '; $i = Get-Inventory -NoNetwork -Quiet; Write-Output (''items='' + @($i.items).Count + '' code='' + $i.code)'
 $dsOutD = @(& powershell -NoProfile -ExecutionPolicy Bypass -Command $dsCmdD)
-$dsExpected = "items=19 code=" + $inv.code
-Check "dot-source + -Quiet: items=19 code=N" ((($dsOutD -join "`n") -eq $dsExpected) -and ($dsOutD.Count -eq 1)) ("вывод: {0}" -f ($dsOutD -join " / "))
+$dsExpected = "items=18 code=" + $inv.code
+Check "dot-source + -Quiet: items=18 code=N" ((($dsOutD -join "`n") -eq $dsExpected) -and ($dsOutD.Count -eq 1)) ("вывод: {0}" -f ($dsOutD -join " / "))
 
 # dot-source НЕ должен затирать переменные вызывающего
 # значения переменных вызывающего до и после dot-source должны совпасть

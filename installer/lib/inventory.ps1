@@ -25,7 +25,7 @@
     Коды: 0 — всё требуемое на месте; 2 — нужен человек (не хватает требуемого или не смогли проверить);
           4 — сломан запуск самой инвентаризации (не Windows).
 
-    19 позиций, имена и состав фиксированы тестом scripts/tests/test-inventory.ps1.
+    18 позиций, имена и состав фиксированы тестом scripts/tests/test-inventory.ps1.
 
     Скорость: без сети ≤ 3 с (сетевой блок отдельный: HEAD, 5 с/хост, отключается -NoNetwork).
     Чтобы уложиться, python/pip/venv проверяются ОДНИМ запуском python (importlib.util.find_spec +
@@ -38,9 +38,10 @@
         $global:KI_LIB_ONLY = $true
     тогда файл только определяет функции (Get-Inventory и служебные) и ничего не печатает.
     Файл также понимает ключи -Json/-NoNetwork/-RequiredOnly/-Log, разбирая $args.
-    Пример безопасного вызова из install.ps1:
+    Пример безопасного вызова из тестов (dot-source):
         $global:KI_LIB_ONLY = $true; . .\installer\lib\inventory.ps1
         $inv = Get-Inventory -NoNetwork -Quiet        # молчит, возвращает {code,elapsed,items}
+    Оркестратор запускает файл через -File (install.ps1 -Check inventory), не dot-source.
 #>
 
 # В живой консоли оставляем её родную кодовую страницу; при перенаправлении stdout (CI, агент,
@@ -54,8 +55,10 @@ try {
 # Ключи файла разбираются вручную из $args (см. Invoke-InventoryCli в конце файла).
 $script:KI_InvItems = New-Object System.Collections.Generic.List[object]
 
-# Единый поиск/классификация Python живёт в installer\lib\env.ps1.
-# Повторного кода нет.
+# Перечислитель кандидатов Python — общий: Get-PythonCandidates в installer\lib\env.ps1
+# (порядок FR-15, все версии, метки источника). Повторного перечисления здесь нет.
+# Классификация версий (otherPy/storePy/brokenPy) — ниже; поиск пригодного 3.15 для шагов
+# установки — Find-Python там же, поверх того же перечислителя.
 $envLib = Join-Path $PSScriptRoot 'env.ps1'
 if (Test-Path -LiteralPath $envLib) { try { . $envLib } catch { } }
 
@@ -291,45 +294,16 @@ function Get-Inventory {
         }
 
         # ---------------------------------------------------------------- python 3.15 x64
-        # Порядок поиска (FR-15): py -0p -> реестр PythonCore (HKCU/HKLM/WOW6432Node) -> стандартные пути -> PATH.
+        # Кандидаты даёт общий перечислитель Get-PythonCandidates (env.ps1), порядок FR-15:
+        # py -0p -> реестр PythonCore (все версии) -> стандартные пути. Здесь только
+        # классификация: 3.15 первыми, затем остальные. PATH разбирается отдельно ниже
+        # (как прежде), поэтому -IncludePath не передаём. Бюджет зондов (6) сохранён.
         $first = New-Object System.Collections.Generic.List[string]
         $rest = New-Object System.Collections.Generic.List[string]
-        $seen = New-Object System.Collections.Generic.List[string]
         $src = @{}
-        function Add-PyCand {
-            param([string]$Path, [bool]$Is315, [string]$Source)
-            if (-not $Path) { return }
-            if ($seen -contains $Path) { return }
-            [void]$seen.Add($Path)
-            $src[$Path] = $Source
-            if ($Is315) { [void]$first.Add($Path) } else { [void]$rest.Add($Path) }
-        }
-
-        $pyLines = @()
-        if (Get-Command py -ErrorAction SilentlyContinue) {
-            try { $pyLines = @(& py -0p 2>$null) } catch { $pyLines = @() }
-        }
-        foreach ($line in $pyLines) {
-            $m = [regex]::Match("$line", '([A-Za-z]:\\[^\r\n"]*\.exe)')
-            if (-not $m.Success) { continue }
-            Add-PyCand $m.Groups[1].Value.Trim() ("$line" -match '-V:\s*3\.15') "py -0p"
-        }
-        foreach ($h in @("HKCU:\Software\Python\PythonCore", "HKLM:\SOFTWARE\Python\PythonCore", "HKLM:\SOFTWARE\WOW6432Node\Python\PythonCore")) {
-            if (-not (Test-Path $h)) { continue }
-            foreach ($k in @(Get-ChildItem $h -ErrorAction SilentlyContinue)) {
-                $is315 = ("$($k.PSChildName)" -match "^3\.15")
-                foreach ($sub in @(Get-ChildItem $k.PSPath -ErrorAction SilentlyContinue)) {
-                    $ip = $null
-                    try { $ip = (Get-ItemProperty -Path $sub.PSPath -Name "(default)" -ErrorAction SilentlyContinue)."(default)" } catch { }
-                    if (-not $ip) { continue }
-                    $ip = "$ip".Trim()
-                    if ($ip -notmatch "\.exe$") { $ip = (Join-Path $ip "python.exe") }
-                    Add-PyCand $ip $is315 "реестр PythonCore"
-                }
-            }
-        }
-        foreach ($p in @("$env:LOCALAPPDATA\Programs\Python\Python315\python.exe", "C:\Program Files\Python315\python.exe", "C:\Program Files\Python\Python315\python.exe")) {
-            Add-PyCand $p $true "стандартный путь"
+        foreach ($c in (Get-PythonCandidates)) {
+            $src[$c.Path] = $c.Source
+            if ($c.Is315) { [void]$first.Add($c.Path) } else { [void]$rest.Add($c.Path) }
         }
 
         # PS 5.1: `@(List[object])` падает (ArgumentTypes mismatch) — разворачиваем в массив явно
@@ -598,18 +572,15 @@ function Get-Inventory {
 
         # ---------------------------------------------------------------- свободное место
         $cleanFix = 'python -m pip cache purge; Remove-Item -Recurse -Force "$env:USERPROFILE\.cache\huggingface","$env:LOCALAPPDATA\StanfordNLP" -ErrorAction SilentlyContinue'
-        foreach ($d in @("C", "Z")) {
-            $free = Get-InvFreeGB $d
-            if ($null -eq $free) {
-                if ($d -eq "Z") {
-                    Add-InvItem "freespace_Z" "required" "NOT_REQUIRED" "" "" "" "диск Z: не смонтирован — позиция не требуется"
-                } else {
-                    Add-InvItem "freespace_C" "required" "UNKNOWN" "" "" "проверить руками: «Этот компьютер» → диск C: → свободно ≥ 12 ГБ" "Get-PSDrive C не вернул свободное место"
-                }
-                continue
-            }
+        # Только локальный диск C:. Позиция freespace_Z удалена (владелец, 2026-12-04):
+        # сетевой диск Z: не используется, а DriveInfo.IsReady для мёртвого Z: блокировал
+        # инвентарь на ~21 с. Контракт inventory: 18 позиций.
+        $free = Get-InvFreeGB "C"
+        if ($null -eq $free) {
+            Add-InvItem "freespace_C" "required" "UNKNOWN" "" "" "проверить руками: «Этот компьютер» → диск C: → свободно ≥ 12 ГБ" "DriveInfo C не вернул свободное место"
+        } else {
             $st = "OK"; if ($free -lt 12) { $st = "LOW" }
-            Add-InvItem ("freespace_" + $d) "required" $st ("$free GB") ("$d`:\") $(if ($st -eq "LOW") { $cleanFix } else { "" }) "норма ≥ 12 ГБ: venv+torch ~4, модели ~0.4, Build Tools 3–4, кэш"
+            Add-InvItem "freespace_C" "required" $st ("$free GB") 'C:\' $(if ($st -eq "LOW") { $cleanFix } else { "" }) "норма ≥ 12 ГБ: venv+torch ~4, модели ~0.4, Build Tools 3–4, кэш"
         }
 
         # ---------------------------------------------------------------- диск проекта (UNC/сеть = медленно)
