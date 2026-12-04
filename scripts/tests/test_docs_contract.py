@@ -27,19 +27,15 @@ MANIFEST_NAMES = {c["name"] for c in json.loads(
 REGISTRY_CHECKS = set(json.loads(
     (ROOT / "docs" / "flags.json").read_text(encoding="utf-8"))["checks"])
 
-# --- PENDING: расхождения, которые убирает Э3 (#62). Э2 (#61) уже очистил
-#     шимы python.cmd/use.ps1 и README --check mcp — их записи удалены. ---
-# (а) run_checks --check вне manifest: после Э2 нет.
+# --- Э2 (#61) и Э3 (#62) очистили docs/код; PENDING пуст. ---
+# (а) run_checks --check вне manifest: нет.
 PENDING_CHECK = set()
-# (б) несуществующие пути-шимы в код-спанах: после Э2 нет.
+# (б) несуществующие пути-шимы в код-спанах: нет.
 PENDING_PATH = set()
-# (в) удалённые обещания: token -> файлы, где они ещё легальны до Э3.
-PENDING_PROMISE = {
-    "--self-test": {"rule/validator.py"},                    # Э3: docstring без флага
-    "validator_v3": {"MCP-chunk-cutter-ppl-de/server.py"},   # Э3: мёртвый fallback
-    "--soft-models": {"installer/lib/checks/doctor.py",
-                      "installer/lib/checks/manifest.json"},  # Э3: никто не передаёт
-}
+# (в) удалённые обещания не должны возвращаться. FORBIDDEN — полный список стража;
+#     PENDING_PROMISE — расположения, легальные до очистки (после Э3 пусто).
+FORBIDDEN_PROMISE = ["python.cmd", "use.ps1", "--self-test", "validator_v3", "--soft-models"]
+PENDING_PROMISE = {}
 # Легальные использования (не ложные обещания): --self-test в normalize реализован.
 LEGIT = {"--self-test": {"rule/normalize.py"}}
 
@@ -83,7 +79,7 @@ class DocsContractTest(unittest.TestCase):
                         self.assertTrue(target.exists(), f"{rel}: путь {token} не существует")
 
     def test_removed_promises_do_not_return(self):
-        hits = {tok: [] for tok in PENDING_PROMISE}
+        hits = {tok: [] for tok in FORBIDDEN_PROMISE}
         for dirpath, dirnames, filenames in os.walk(ROOT):
             dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
             rel_dir = os.path.relpath(dirpath, ROOT).replace("\\", "/")
@@ -99,7 +95,7 @@ class DocsContractTest(unittest.TestCase):
                 except OSError:
                     continue
                 for tok in hits:
-                    if tok in text and rel not in (PENDING_PROMISE[tok] | LEGIT.get(tok, set())):
+                    if tok in text and rel not in (PENDING_PROMISE.get(tok, set()) | LEGIT.get(tok, set())):
                         hits[tok].append(rel)
         for tok, files in hits.items():
             with self.subTest(promise=tok):

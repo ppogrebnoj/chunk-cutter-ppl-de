@@ -11,7 +11,6 @@ r"""unpack_models.py — развернуть ЛОКАЛЬНЫЙ архив мо
 Запуск:
     python scripts/unpack_models.py --zip stanza-models-de-1.15.0.zip --check
     python scripts/unpack_models.py --zip ... --dest D:\stanza-models   # нестандартный каталог
-    python scripts/unpack_models.py --release <тег>   # стороннее зеркало в GitHub Releases
 
 Если каталог не стандартный, скрипт напечатает переменную STANZA_RESOURCES_DIR,
 которую нужно прописать серверу (mcp.json) и doctor.py.
@@ -24,8 +23,6 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
-import time
 import zipfile
 from pathlib import Path
 
@@ -41,49 +38,13 @@ def sha256_of(path: Path) -> str:
     return h.hexdigest()
 
 
-def short_err(text: str, limit: int = 300) -> str:
-    """Короткая версия ошибки: без служебных URL с токенами."""
-    lines = [l for l in text.splitlines() if l.strip() and "https://" not in l]
-    s = " | ".join(lines) or text.strip()
-    return s[:limit]
-
-
-def gh_download(release: str, pattern: str, dest: Path, attempts: int = 3) -> None:
-    """gh release download с повторами: сеть на переносе бывает нестабильной."""
-    last = ""
-    for i in range(1, attempts + 1):
-        cmd = ["gh", "release", "download", release, "-D", str(dest)]
-        if pattern:
-            cmd += ["-p", pattern]
-        r = subprocess.run(cmd, capture_output=True, text=True)
-        if r.returncode == 0:
-            return
-        last = (r.stderr or r.stdout).strip()
-        for f in dest.glob("*.zip"):            # недокачанный обрубок не должен мешать
-            if f.stat().st_size < 50 * 2**20:
-                f.unlink()
-        if i < attempts:
-            pause = 5 * i
-            print(f"  попытка {i} не удалась ({short_err(last, 120)}), повтор через {pause} с")
-            time.sleep(pause)
-    raise SystemExit("ОШИБКА gh release download: " + short_err(last))
-
-
 def resolve_zip(args) -> Path:
-    if args.zip:
-        p = Path(args.zip)
-        if not p.exists():
-            raise SystemExit(f"ОШИБКА: нет файла {p}")
-        return p
-    if not args.release:
-        raise SystemExit("укажите --zip <файл> или --release <тег>")
-    tmp = Path(tempfile.mkdtemp(prefix="stanza-models-"))
-    print(f"качаю ассет {args.release} через gh -> {tmp}")
-    gh_download(args.release, args.pattern, tmp)
-    zips = sorted(tmp.glob("*.zip"))
-    if not zips:
-        raise SystemExit(f"ОШИБКА: в релизе {args.release} нет .zip")
-    return zips[0]
+    if not args.zip:
+        raise SystemExit("укажите --zip <файл>")
+    p = Path(args.zip)
+    if not p.exists():
+        raise SystemExit(f"ОШИБКА: нет файла {p}")
+    return p
 
 
 def verify(zip_path: Path, expected: str | None, skip: bool) -> None:
@@ -118,9 +79,6 @@ def safe_members(zf: zipfile.ZipFile) -> list[zipfile.ZipInfo]:
 def main() -> int:
     ap = argparse.ArgumentParser(description="Развернуть архив моделей Stanza")
     ap.add_argument("--zip", help="локальный архив")
-    ap.add_argument("--release", help="тег стороннего зеркала в GitHub Releases (скачать через gh)")
-    ap.add_argument("--pattern", default="stanza-models-*.zip*",
-                    help="шаблон ассетов в релизе (по умолчанию zip + его .sha256)")
     ap.add_argument("--dest", default="", help="каталог назначения (по умолчанию кэш Stanza)")
     ap.add_argument("--sha256", default="", help="ожидаемая контрольная сумма")
     ap.add_argument("--skip-verify", action="store_true", help="не проверять sha256")
@@ -177,8 +135,13 @@ def main() -> int:
             tail = (r.stdout or r.stderr).strip().splitlines()[-3:]
             for line in tail:
                 print("  " + line)
-            if "compliant 52" not in (r.stdout or ""):
-                raise SystemExit("ОШИБКА: проверка не дала compliant 52")
+            # Точный счётчик compliant, а не подстрока: "compliant 52" матчится
+            # внутри "non_compliant 52" (ложная зелёная при провале всех 52).
+            m = re.search(r"\bcompliant (\d+)", r.stdout or "")
+            compliant = int(m.group(1)) if m else -1
+            if r.returncode != 0 or compliant != 52:
+                raise SystemExit(f"ОШИБКА: проверка не дала compliant 52 "
+                                 f"(rc={r.returncode}, compliant={compliant})")
             print("  модели рабочие: правило 52/52")
     else:
         print("\nпроверка моделей не запрошена (--check)")

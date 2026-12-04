@@ -127,7 +127,7 @@ def resolve_repo(explicit: str | None, timeout: float = 30.0) -> str:
 
 def _rest_get(path: str, timeout: float) -> dict:
     """Один GET публичного REST API; токен из GH_TOKEN/GITHUB_TOKEN, но не обязателен."""
-    headers = {"Accept": "application/vnd.github+json", "User-Agent": "stanza-merge-gate"}
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "chunk-cutter-merge-gate"}
     token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
     if token:
         headers["Authorization"] = f"Bearer {token}"

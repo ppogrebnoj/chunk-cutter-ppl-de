@@ -64,18 +64,8 @@ function Get-DefaultTargetDir {
 function Get-InstallerDir { param([string]$Root = (Get-ProjectRoot))
     return (Join-Path $Root 'installer')
 }
-function Get-RequirementsPath { param([string]$Root = (Get-ProjectRoot))
-    return (Join-Path (Get-InstallerDir $Root) 'requirements.txt')
-}
 function Get-LockPath { param([string]$Root = (Get-ProjectRoot))
     return (Join-Path (Get-InstallerDir $Root) 'requirements.lock')
-}
-# Хеш bootstrap.ps1 лежит рядом с самим установщиком — в корне проекта.
-function Get-BootstrapChecksumPath { param([string]$Root = (Get-ProjectRoot))
-    return (Join-Path $Root 'bootstrap.ps1.sha256')
-}
-function Get-InstallDocPath { param([string]$Root = (Get-ProjectRoot))
-    return (Join-Path (Get-InstallerDir $Root) 'INSTALL.md')
 }
 function Get-DefaultModelsDir { param([string]$Root = (Get-ProjectRoot))
     return (Join-Path $Root '.stanza\models')
@@ -197,19 +187,4 @@ function Find-Python {
         if (-not $firstBad) { $firstBad = $info }
     }
     return $firstBad
-}
-
-function Get-InterpreterPath {
-    param([object]$PythonInfo, [string]$Root = (Get-ProjectRoot))
-    if ($PythonInfo) { return $PythonInfo.Path }
-    return ''
-}
-
-function Get-RegistryPathValue {
-    param([string]$Path, [string]$Name)
-    try {
-        $key = Get-ItemProperty -LiteralPath $Path -ErrorAction Stop
-        if ($Name -eq '(default)') { return [string]$key.'(default)' }
-        return [string]$key.$Name
-    } catch { return '' }
 }

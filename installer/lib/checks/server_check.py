@@ -74,7 +74,7 @@ def rule_status() -> tuple[bool, str]:
         data = json.loads(cfg.read_text(encoding="utf-8"))
         import hashlib
         h = hashlib.sha256(cfg.read_bytes()).hexdigest()[:12]
-        return True, f"rule {data.get('_version', '?')}, config_hash={h}, RULE_ROOT={root}"
+        return True, f"rule {data.get('version', '?')}, config_hash={h}, RULE_ROOT={root}"
     except Exception as exc:  # noqa: BLE001
         msg = f"rule error: {exc}; RULE_ROOT={root}"
         _log(msg)

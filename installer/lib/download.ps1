@@ -1,12 +1,11 @@
 ﻿#Requires -Version 5.1
 <#
-    _download.ps1 — загрузки с ретраями, SHA256 и зеркалами (dot-source, без param-блока).
+    download.ps1 — загрузки с ретраями, SHA256 и зеркалами (dot-source, без param-блока).
 
-    * curl.exe: -4 --http1.1 --retry 3 -C - (докачка оборванного), таймауты;
+    * curl.exe: -4 --http1.1 --retry 2 -C - (докачка оборванного), таймауты;
     * фоллбэк Invoke-WebRequest (-UseBasicParsing) если curl недоступен;
     * зеркала: HF_ENDPOINT для huggingface.co и KI_DOWNLOAD_MIRRORS
       (список «префикс=новый_префикс» через ';');
-    * preflight Range GET по фактическим ассетам: 200/206 = канал годен;
     * каждая загрузка сверяется с SHA256 (файл .sha256 рядом или явный -Sha256).
 
     Никаких секретов в логах: токены передаются переменными окружения процесса.
@@ -40,34 +39,13 @@ function Get-DownloadUrls {
     return $urls.ToArray()
 }
 
-function Test-DownloadPreflight {
-    param([string]$Url, [int]$TimeoutSec = 12)
-    $code = 0; $detail = ''
-    $curl = Get-Command curl.exe -ErrorAction SilentlyContinue
-    if ($curl) {
-        try {
-            $out = & curl.exe -sS -4 --http1.1 --connect-timeout 5 --max-time $TimeoutSec `
-                     -r 0-0 -o NUL -w '%{http_code}' "$Url" 2>$null
-            $code = [int]("$out".Trim())
-        } catch { $detail = "$_" }
-    } else {
-        try {
-            $r = Invoke-WebRequest -Uri $Url -Method Head -TimeoutSec $TimeoutSec -UseBasicParsing
-            $code = [int]$r.StatusCode
-        } catch { $detail = "$_" }
-    }
-    $ok = ($code -eq 200 -or $code -eq 206)
-    return [pscustomobject]@{ ok = $ok; code = $code; url = $Url; detail = $detail }
-}
-
 function Invoke-Download {
     param(
         [string]$Url,
         [string]$Dest,
         [string]$Sha256 = '',
         [int]$Retries = 4,
-        [string]$DownloadDir = '',
-        [scriptblock]$OnProgress
+        [string]$DownloadDir = ''
     )
     if (-not $Url -or -not $Dest) { throw 'Invoke-Download: нужны -Url и -Dest' }
     if (-not $DownloadDir) { $DownloadDir = Split-Path -Parent $Dest }
@@ -96,11 +74,9 @@ function Invoke-Download {
                               '--connect-timeout', '20', '--max-time', '3600', '-4', '--http1.1')
                     if (Test-Path -LiteralPath $partial) { $args += @('-C', '-') }
                     $args += @('-o', $partial, "$u")
-                    if ($OnProgress) { & $OnProgress @{ ev = 'progress'; pct = 0; url = $u; attempt = $attempt } }
                     & curl.exe @args 2>&1 | Out-Null
                     $rc = $LASTEXITCODE
                 } else {
-                    if ($OnProgress) { & $OnProgress @{ ev = 'progress'; pct = 0; url = $u; attempt = $attempt } }
                     Invoke-WebRequest -Uri $u -OutFile $partial -TimeoutSec 3600 -UseBasicParsing -ErrorAction Stop
                     $rc = 0
                 }
@@ -113,10 +89,6 @@ function Invoke-Download {
                     continue
                 }
                 Move-Item -LiteralPath $partial -Destination $Dest -Force
-                if ($OnProgress) {
-                    $len = (Get-Item -LiteralPath $Dest).Length
-                    & $OnProgress @{ ev = 'done'; pct = 100; bytes = $len; url = $u; sha256 = $got }
-                }
                 return [pscustomobject]@{ ok = $true; path = $Dest; sha256 = $got; url = $u; bytes = (Get-Item -LiteralPath $Dest).Length }
             }
             $last = "curl rc=$rc; $last"

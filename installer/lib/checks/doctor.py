@@ -30,7 +30,6 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import _paths as P  # noqa: E402
 
 results = []   # (status, name, detail)
-SOFT_MODELS = False   # --soft-models: нет моделей — это WARN, а не FAIL (до распаковки архива)
 
 
 def add(status: str, name: str, detail: str = "") -> None:
@@ -92,7 +91,7 @@ def check_pins():
 def check_models():
     cache = P.stanza_cache_dir()
     models = P.model_dir()
-    bad = warn if SOFT_MODELS else fail      # на первом шаге установки моделей ещё нет
+    bad = fail
     if not cache.exists():
         bad("stanza_cache", f"нет каталога {cache} (модели качает Stanford: .venv\\Scripts\\python.exe -c \"import stanza; stanza.download('de')\")")
         return
@@ -186,9 +185,9 @@ def check_git():
         warn("git_remote", "origin не задан — проект без внешней копии")
     dst = P.hook_dst()
     if not dst.exists():
-        warn("git_hook", "pre-commit не установлен (установщик шага git поставит)")
+        warn("git_hook", "pre-commit не установлен (поставит шаг workspace)")
     elif b"\r\n" in dst.read_bytes():
-        warn("git_hook", f"{dst} с CRLF — переустановите: install.ps1 -Steps git -Force -Yes")
+        warn("git_hook", f"{dst} с CRLF — переустановите: install.ps1 -Steps workspace -Force -Yes")
     else:
         ok("git_hook", str(dst))
 
@@ -206,11 +205,7 @@ def check_venv():
 def main() -> int:
     ap = argparse.ArgumentParser(description="Проверка готовности машины к работе с проектом")
     ap.add_argument("--json", action="store_true", help="машинный вывод")
-    ap.add_argument("--soft-models", action="store_true",
-                    help="отсутствие моделей Stanza — WARN, не FAIL (шаг установки до распаковки)")
     a = ap.parse_args()
-    global SOFT_MODELS
-    SOFT_MODELS = a.soft_models
 
     check_python()
     check_pins()

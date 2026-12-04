@@ -42,14 +42,12 @@ PY_TARGETS = ["3.15", "3.16", "3.17"]     # 3.15 — эталон; осталь�
 PLATFORM = "win_amd64"
 CACHE = P.ROOT / "bench" / "cache"
 CACHE_FILE = CACHE / "pypi_index.json"
-CACHE_TTL = 6 * 3600           # сутки/6 часов — чтобы не дёргать PyPI при каждом запуске
+CACHE_TTL = 6 * 3600           # 6 часов — чтобы не дёргать PyPI при каждом запуске
 _PYPI_DEAD = {"until": 0.0}    # после первого сбоя: не ползать по сети за каждым пакетом
 
 FILES = [(str(P.REQS.relative_to(P.ROOT)), (P.REQUIRED_MINOR,), "пины проекта")]
 SNAPSHOT_DEFAULT = P.ROOT / "bench" / "results" / "deps.json"
 LOCK_NAME = str(P.LOCK.relative_to(P.ROOT))
-REPORT_ISSUE_TITLE = "📦 Обновления зависимостей — только информация"
-STALE_DAYS = 14
 
 
 # ------------------------------------------------------------------ PyPI

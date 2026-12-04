@@ -127,7 +127,7 @@ def main() -> int:
     except ImportError as e:
         print(f"нет пакета mcp в этом python ({sys.executable}): {e}\n"
               "поставьте зависимости тем же интерпретатором: python -m pip install -r installer/requirements.txt\n"
-              "(в режиме .venv — .venv\\Scripts\\python.exe scripts\\mcp_probe.py)")
+              "(в режиме .venv — .venv\\Scripts\\python.exe installer\\lib\\checks\\mcp_probe.py)")
         return 2
 
     if "--json" in sys.argv[1:]:
