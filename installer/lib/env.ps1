@@ -224,7 +224,7 @@ function Get-PythonCandidates {
 function Find-Python {
     # -AllowUnusable — внутренний switch (публичного флага нет: решение владельца #82-B).
     # Шаги установки его не передают: найденный непригодный Python возвращается как firstBad,
-    # и вызывающий решает сам (python/venv — BLOCK, см. steps/*).
+    # и вызывающий решает сам: python без -Yes → BLOCK, с -Yes → скачивает 3.15.2; venv → BLOCK.
     param([string]$Explicit = '', [string]$TargetDir = '', [switch]$AllowUnusable)
     if (-not $TargetDir) { $TargetDir = Get-DefaultTargetDir }
     $firstBad = $null

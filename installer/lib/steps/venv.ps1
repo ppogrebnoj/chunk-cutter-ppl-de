@@ -19,10 +19,7 @@ function Invoke-Step_venv {
     }
 
     $py = Find-Python -Explicit $Ctx.Python -TargetDir $Ctx.TargetDir
-    if (-not $py) {
-        return New-StepResult -Id 'venv' -Status BLOCK -Rc 2 -Detail 'no Python found for venv' -NextCmd 'bootstrap.ps1 -Yes -Steps python,venv,deps' -Warnings $warn
-    }
-    if (-not $py.Usable) {
+    if (-not $py -or -not $py.Usable) {
         return New-StepResult -Id 'venv' -Status BLOCK -Rc 2 -Detail 'no usable Python 3.15 x64 for venv' -NextCmd 'bootstrap.ps1 -Yes -Steps python,venv,deps' -Warnings $warn
     }
     & $py.Path -m venv (Join-Path $Ctx.Root '.venv')

@@ -170,7 +170,7 @@ python -m pip install --dry-run --only-binary=:all: -r installer/requirements.lo
 | `-Acceptance` | приёмка с F1 |
 | `-Json`, `-ProgressJson` | финальный JSON и NDJSON-поток в stdout (в файл поток пишется всегда); взаимоисключающие, вместе — код `4`. Для работы руками лучше без `-Json`: в этом режиме на экране живая строка прогресса |
 | `-ProjectDir` | bootstrap-only: каталог разворачивания проекта, по умолчанию `%USERPROFILE%\chunk-cutter-ppl-de` |
-| `-ArtifactDir`, `-Python`, `-TargetDir`, `-ModelsDir` | каталоги и явный интерпретатор |
+| `-ArtifactDir`, `-Python`, `-TargetDir`, `-ModelsDir`, `-Retries` | каталоги, явный интерпретатор и число попыток сетевых шагов |
 | `-Models`, `-Steps`, `-Resume`, `-Force` | дополнительные процессоры, выбор/продолжение шагов |
 | `-OfflineKit <zip>` | проверка набора: файла нет → `5`; установка из набора не реализована → `2/BLOCK` (распаковка вручную, см. §4) |
 | `-Uninstall`, `-MakeOfflineKit` | удаление созданных файлов; сборка офлайн-набора |

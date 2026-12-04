@@ -170,5 +170,29 @@ class TestHashGating(unittest.TestCase):
         self.assertTrue(fresh.startswith(D.START))
 
 
+SNAPSHOT = pins.P.ROOT / "installer" / "deps-snapshot.json"
+
+
+class TestDepsSnapshot(unittest.TestCase):
+    """Коммитнутый снимок для MCP-сервера не должен молча расходиться с requirements.txt."""
+
+    def test_snapshot_matches_direct_pins(self):
+        snap = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+        packages = snap.get("packages") or {}
+        self.assertEqual(set(packages), set(DIRECT_PINS),
+                         "набор пакетов снимка != прямые пины requirements.txt")
+        for name, version in DIRECT_PINS.items():
+            self.assertEqual(packages[name].get("current"), version,
+                             f"{name}: снимок {packages[name].get('current')} != requirements {version}")
+            self.assertIn("latest", packages[name], f"{name}: нет поля latest")
+
+    def test_snapshot_schema(self):
+        snap = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+        self.assertEqual(snap.get("python"), "3.15")
+        self.assertRegex(snap.get("as_of", ""), r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+        models = snap.get("models") or {}
+        self.assertIsInstance(models.get("pack_ok"), bool, "models.pack_ok должен быть bool")
+
+
 if __name__ == "__main__":
     unittest.main()

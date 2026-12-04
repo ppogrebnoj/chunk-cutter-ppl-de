@@ -52,7 +52,31 @@ def _read(rel: str) -> str:
     return (ROOT / rel).read_text(encoding="utf-8-sig")
 
 
+# Э8 (#87): расширение DOCS не должно быть вакуумным. Для документов без
+# `-Check`/`--check` и `./path`-токенов фиксируем ключевые entrypoints: документ
+# обязан упоминать существующий файл. Список намеренно маленький и явный.
+ENTRYPOINTS = {
+    "MCP-chunk-cutter-ppl-de/README.md": ["scripts/unpack_models.py", "MCP-chunk-cutter-ppl-de\\server.py"],
+    "bench/README.md": ["bench/build_sets.py"],
+    "docs/merge-gate.md": ["scripts/merge_gate.py"],
+    "RULE.md": ["rule/validator.py", "rule/segment.py"],
+    "SPEC.md": ["rule/config.json", "MCP-chunk-cutter-ppl-de/server.py"],
+    "QUESTIONS.md": ["data/MARKUP_51.md", "bench/build_sets.py"],
+}
+# Пути с обратным слэшем сверяем с диском после нормализации.
+def _fs_path(token: str) -> str:
+    return token.replace("\\", "/")
+
+
 class DocsContractTest(unittest.TestCase):
+    def test_key_entrypoints_exist(self):
+        for rel, paths in ENTRYPOINTS.items():
+            text = _read(rel)
+            for path in paths:
+                with self.subTest(doc=rel, path=path):
+                    self.assertTrue((ROOT / _fs_path(path)).exists(), f"{path} не существует")
+                    self.assertIn(path, text, f"{rel}: entrypoint {path} не упомянут")
+
     def test_check_names_are_contextual(self):
         run_re = re.compile(r"run_checks\.py\s+--check\s+(\w+)")
         flag_re = re.compile(r"-Check\s+(\w+)")
