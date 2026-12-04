@@ -11,6 +11,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.15"
+
+      # Дешёвый уровень (issue #60, Э1): stdlib unittest без сети и моделей.
+      # Ловит регрессии merge_gate / ASCII-контракта / runner / pins / docs-контракта,
+      # которые раньше проходили зелёными (CI гонял только compileall + PS-тесты).
+      - name: Python unit tests (stdlib, без сети)
+        env:
+          PYTHONUTF8: "1"
+        run: python -m unittest discover -s scripts/tests -p "test_*.py"
+
       - name: PowerShell 5.1 contract tests
         shell: powershell
         run: |

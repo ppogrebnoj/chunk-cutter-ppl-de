@@ -3,6 +3,8 @@
 # Дёшево и по делу: проект должен собираться и проверяться на чистой машине
 # БЕЗ моделей Stanza (fast-гейт не требует Stanza) — это гарантия, что клон рабочий,
 # а данные воспроизводятся из markdown байт в байт на любой платформе.
+# Дорогой живой прогон (модели + F1) вынесен в full.yml и запускается по событию
+# (тег v*, workflow_dispatch, PR с paths-фильтром) — issue #60, Э1.
 
 on:
   push:
@@ -53,51 +55,6 @@ jobs:
           python scripts/unpack_models.py --help
           python scripts/pack_models.py --help
           python -c "import json;json.load(open('MCP-chunk-cutter-ppl-de/mcp.json.example',encoding='utf-8'))"
-
-  full:
-    # Самый важный гейт: требования из installer/requirements.txt должны быть ДОСТАТОЧНЫ,
-    # чтобы валидатор и стенд работали с нуля (этот job ловит забытые зависимости —
-    # так был найден pyphen, которого не было в requirements).
-    name: полный прогон ${{ matrix.python-version }} (installer/requirements.txt + модели от Stanford)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      PYTHONUTF8: "1"
-      STANZA_RESOURCES_DIR: ${{ github.workspace }}/.stanza/models
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.15"]   # единственная поддерживаемая версия (эталон)
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python-version }}
-
-      - name: Зависимости
-        run: python -m pip install -q -r installer/requirements.txt
-
-      - name: Модели Stanza — официальный источник Stanford ( stanza-resources + huggingface.co)
-        env:
-          PYTHONUTF8: "1"
-        run: python -c "import stanza; stanza.download('de', verbose=False)"
-
-      - name: Модели рабочие — правило на 52
-        env:
-          PYTHONUTF8: "1"
-        run: python rule/validator.py --set bench/sets/corpus52.jsonl
-
-      - name: Живой прогон (F1, валидатор, нарезчик)
-        env:
-          PYTHONUTF8: "1"
-          PYTHONIOENCODING: utf-8
-        run: python rule/smoke_test.py --full
-
-      - name: doctor (FAIL 0 ожидается)
-        env:
-          PYTHONUTF8: "1"
-        run: python scripts/run_checks.py --check doctor --json
 
   installer:
     name: install.ps1 — текущий контракт (Windows)

@@ -10,7 +10,36 @@ permissions:
   contents: write
 
 jobs:
+  # Приёмка гейтит публикацию (issue #60, Э1): релиз не публикуется, пока F1/валидаторы
+  # красные. Тот же живой прогон, что и full.yml, но независимый — release.yml triggered
+  # по тегу, и публикация ассетов не должна обходить приёмку.
+  acceptance:
+    name: приёмка гейтит публикацию (F1 + валидаторы + mcp_probe)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: "1"
+      STANZA_RESOURCES_DIR: ${{ github.workspace }}/.stanza/models
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.15"
+
+      - name: Зависимости
+        run: python -m pip install -q -r installer/requirements.txt
+
+      - name: Модели Stanza — официальный источник Stanford
+        run: python -c "import stanza; stanza.download('de', verbose=False)"
+
+      - name: Приёмка (acceptance.py, код 0 = PASS)
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python installer/lib/checks/acceptance.py --json
+
   release:
+    needs: acceptance
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
