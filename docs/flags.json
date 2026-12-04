@@ -44,6 +44,9 @@
     ".tmp\\install-report-precheck.json",
     ".tmp\\install-report.json",
     ".tmp\\progress.ndjson",
+    ".tmp\\<шаг>.log",
+    ".tmp\\<шаг>.stdout.log",
+    ".tmp\\<шаг>.stderr.log",
     "mcp-snippet.json (+ root copy)"
   ],
   "default_step_rules": {

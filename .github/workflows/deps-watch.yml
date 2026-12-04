@@ -30,7 +30,7 @@ jobs:
         with:
           python-version: "3.15"
 
-      - name: Отчёт по всем 62 позициям requirements.lock
+      - name: Отчёт по всем позициям requirements.lock
         env:
           PYTHONUTF8: "1"
         run: |
