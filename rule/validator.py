@@ -44,9 +44,10 @@ DEFAULT_CFG = {
         "allow_abbrev": ["etc.", "etc", "usw.", "usw", "bzw.", "bzw", "vgl.", "ca."],
         "allow_parenthetical": True,
         "allow_list_item": True,
+        "list_conjunctions": ["und", "oder", "sowie"],
     },
     "syllables": {"from": 7, "max_words": 3},
-    "penalties": {"np_inner": 0.35, "before_aux": 0.25, "subj_verb": 0.25},
+    "penalties": {"np_inner": 0.35, "before_aux": 0.25, "subj_verb": 0.25, "ppmod": 1.0},
     "np_inner_deprels": ["det", "det:poss", "amod", "nummod", "nmod", "nmod:poss",
                          "flat", "compound", "appos"],
     "stats_marks": {"terminal": [".", "?", "!"], "comma": [","]},
@@ -262,7 +263,7 @@ def check(text, blocks, cfg=None, pipeline=None):
             if cfg["one_word"].get("allow_list_item"):
                 n_commas = sum(1 for t in s.tokens if t[0] == ",")
                 after_comma = (s.tokens[b - 1][0].endswith(",")
-                               or (b < s.n and s.tokens[b][0] in (",", "und", "oder", "sowie")))
+                               or (b < s.n and s.tokens[b][0] in (",", *cfg["one_word"]["list_conjunctions"])))
                 nounish = s.upos[a] in ("NOUN", "PROPN", "NUM", "ADJ", "ADV")
                 ok_list = n_commas >= 3 and after_comma and nounish
             if ok_final_verb or ok_abbrev or ok_paren or ok_list:
@@ -305,9 +306,9 @@ def check(text, blocks, cfg=None, pipeline=None):
             if bans["after_open_quote"] and s.tokens[i - 1][0] in bans["open_quotes"]:
                 add(errors, "QUOTE", f"рез сразу после открывающей кавычки {pair}", i, "кавычка — к правому блоку")
             if i in ppmod:
-                cost += 1.0
+                cost += cfg["penalties"]["ppmod"]
                 info.append({"code": "PP", "message": f"рез на границе PP-определения {pair}", "at": i,
-                             "weight": "ppmod"})
+                             "weight": cfg["penalties"]["ppmod"]})
             if i in npinner:
                 cost += cfg["penalties"]["np_inner"]
                 info.append({"code": "N1", "message": f"рез внутри именной группы {pair}", "at": i,
