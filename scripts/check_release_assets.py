@@ -83,6 +83,57 @@ def repo_slug() -> str:
     return "ppogrebnoj/chunk-cutter-ppl-de"
 
 
+def tag_state(repo: str, name: str) -> bool | None:
+    """Состояние тега на origin: True — есть, False — нет (404), None — неизвестно.
+
+    None (сеть/API моргнул) трактуем как «возможно, релиз в процессе»: ждать
+    безопаснее, чем дать ложный красный. 404 — это настоящий дрейф, ждать нечего.
+    """
+    def classify(exc: Exception) -> bool | None:
+        msg = str(exc)
+        if re.search(r"HTTP\s*404|Not Found", msg, re.IGNORECASE):
+            return False
+        return None
+
+    # 404 не ретраим (ждать бессмысленно); сетевой сбой — один повтор с ретраями.
+    for attempts in (1, 3):
+        try:
+            gh_json([f"repos/{repo}/git/ref/tags/{name}"], attempts=attempts)
+            return True
+        except Exception as exc:  # noqa: BLE001
+            state = classify(exc)
+            if state is False:
+                return False
+    return None
+
+
+def wait_for_release(fetch_latest, expected_tag: str, grace_seconds: int,
+                     poll_seconds: int, in_flight: bool | None,
+                     now=time.monotonic, sleep=time.sleep, note=None):
+    """Ждать, пока latest станет expected_tag; in_flight=False => без ожидания.
+
+    Возвращает (release|None, попытки, последняя причина). Вынесено из main ради
+    юнит-тестов: ветки «тег есть/нет/неизвестно» иначе проверяются только вручную.
+    """
+    deadline = now() + (max(0, grace_seconds) if in_flight is not False else 0)
+    attempt, last_reason, release = 1, "", None
+    while True:
+        try:
+            release = fetch_latest()
+            if release.get("tag", "") == expected_tag:
+                break
+            last_reason = f"latest={release.get('tag')!r} expected={expected_tag!r}"
+        except Exception as exc:  # noqa: BLE001
+            last_reason = str(exc)
+        if now() >= deadline:
+            break
+        if note:
+            note(attempt, last_reason, poll_seconds)
+        sleep(max(1, poll_seconds))
+        attempt += 1
+    return release, attempt, last_reason
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--repo", default=None, help="owner/repo; по умолчанию из git remote origin")
@@ -121,36 +172,22 @@ def main() -> int:
                    "--jq", "{tag:.tag_name, body:.body, "
                    "assets:[.assets[]|{name,digest,id}]}"]
     # Grace-поллинг: пуш bump-коммита/тега опережает публикацию релиза в release.yml
-    # на длительность acceptance + release (~3 мин, замер v4.1.5: 3m12s). Ждать имеет
-    # смысл только когда тег уже запушен — значит, релиз в процессе. Если тега нет,
-    # это настоящий дрейф (version.json без тега): ждать нечего, падаем сразу.
-    def tag_exists(name: str) -> bool:
-        try:
-            gh_json([f"repos/{repo}/git/ref/tags/{name}"], attempts=1)
-            return True
-        except Exception:  # 404 или сеть: решаем по latest ниже
-            return False
-
-    in_flight = tag_exists(expected_tag)
-    if not in_flight:
+    # на длительность acceptance + release (~3 мин, замер v4.1.5: 3m12s). Ждём только
+    # когда тег уже запушен; тег отсутствует — настоящий дрейф, падаем сразу; состояние
+    # тега неизвестно (сеть) — ждём, чтобы не дать ложный красный.
+    state = tag_state(repo, expected_tag)
+    if state is False:
         print(f"tag {expected_tag} is not on origin: no release in flight, "
               f"not waiting (version.json без тега — настоящий дрейф)", file=sys.stderr)
-    deadline = time.monotonic() + (max(0, args.grace_seconds) if in_flight else 0)
-    attempt, last_reason, release = 1, "", None
-    while True:
-        try:
-            release = gh_json(latest_args, attempts=1)
-            if release.get("tag", "") == expected_tag:
-                break
-            last_reason = f"latest={release.get('tag')!r} expected={expected_tag!r}"
-        except Exception as exc:  # gh/сеть: релиз ещё не опубликован
-            last_reason = str(exc)
-        if time.monotonic() >= deadline:
-            break
-        print(f"release {expected_tag} is not latest yet ({last_reason}); "
-              f"retry in {max(1, args.poll_seconds)}s [attempt {attempt}]", file=sys.stderr)
-        time.sleep(max(1, args.poll_seconds))
-        attempt += 1
+    elif state is None:
+        print(f"tag {expected_tag}: gh api did not answer, assuming release in flight "
+              f"and waiting up to {max(0, args.grace_seconds)}s", file=sys.stderr)
+    release, attempt, last_reason = wait_for_release(
+        lambda: gh_json(latest_args, attempts=1), expected_tag,
+        args.grace_seconds, args.poll_seconds, state,
+        note=lambda a, reason, poll: print(
+            f"release {expected_tag} is not latest yet ({reason}); "
+            f"retry in {max(1, poll)}s [attempt {a}]", file=sys.stderr))
     if release is None:
         print(f"ERROR: gh api: {last_reason}", file=sys.stderr)
         return 2
