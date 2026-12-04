@@ -56,12 +56,14 @@
     "ca."
    ],
    "allow_parenthetical": true,
-   "allow_list_item": true
+   "allow_list_item": true,
+   "list_conjunctions": ["und", "oder", "sowie"]
   },
   "penalties": {
    "np_inner": 0.35,
    "before_aux": 0.25,
-   "subj_verb": 0.25
+   "subj_verb": 0.25,
+   "ppmod": 1.0
   },
   "np_inner_deprels": [
    "det",

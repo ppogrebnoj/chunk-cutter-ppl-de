@@ -22,7 +22,10 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "rule"))
 import _paths as P  # noqa: E402
 
-REF_F1 = {"corpus52": 0.777, "heldout_51": 0.686}
+# Эталон приёмки — из rule/config.json (segment.measured): единственный источник
+# чисел правила. MIN_F1/TOL ниже — политика гейта, НЕ данные правила (остаются здесь).
+_MEASURED = json.loads((P.RULE_DIR / "config.json").read_text(encoding="utf-8"))["segment"]["measured"]
+REF_F1 = {"corpus52": _MEASURED["train_52_f1"], "heldout_51": _MEASURED["test_51_f1"]}
 TOL = 0.02
 MIN_F1 = {"corpus52": 0.75, "heldout_51": 0.65}
 

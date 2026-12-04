@@ -108,6 +108,12 @@ def check_code_agrees(cfg):
         if loaded.get(key) != seg.get(key):
             add("FAIL", "config_code_consistency", f"{key}: config={seg.get(key)} код={loaded.get(key)}")
             return
+    # Вложенные словари правила тоже должны совпадать: новые ключи penalties.ppmod
+    # и one_word.list_conjunctions покрыты этой проверкой (config <-> DEFAULT_CFG).
+    for key in ("penalties", "one_word"):
+        if V.DEFAULT_CFG.get(key) != seg.get(key):
+            add("FAIL", "config_code_consistency", f"{key}: config и DEFAULT_CFG расходятся")
+            return
     add("OK", "config_code_consistency", "числа совпадают с config.json")
 
 
