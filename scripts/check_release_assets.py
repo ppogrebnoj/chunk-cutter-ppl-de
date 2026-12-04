@@ -86,8 +86,9 @@ def repo_slug() -> str:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--repo", default=None, help="owner/repo; по умолчанию из git remote origin")
-    ap.add_argument("--grace-seconds", type=int, default=180,
-                    help="ждать публикации latest релиза (гонка с release.yml), сек")
+    ap.add_argument("--grace-seconds", type=int, default=600,
+                    help="ждать публикации latest релиза (гонка с release.yml), сек; "
+                         "применяется только если тег версии уже запушен")
     ap.add_argument("--poll-seconds", type=int, default=20, help="интервал опроса в grace, сек")
     ap.add_argument("--json", action="store_true", help="машинный вывод")
     args = ap.parse_args()
@@ -119,11 +120,22 @@ def main() -> int:
     latest_args = [f"repos/{repo}/releases/latest",
                    "--jq", "{tag:.tag_name, body:.body, "
                    "assets:[.assets[]|{name,digest,id}]}"]
-    # Grace-поллинг: пуш bump-коммита/тега почти всегда опережает публикацию
-    # релиза в release.yml (гонка подтверждена на v4.1.2: прогон старта на за ~20 с
-    # до публикации). Если релиз публикуется — ждём; если latest реально старый и
-    # публикации нет — после grace это настоящий рассинхрон (exit 1).
-    deadline = time.monotonic() + max(0, args.grace_seconds)
+    # Grace-поллинг: пуш bump-коммита/тега опережает публикацию релиза в release.yml
+    # на длительность acceptance + release (~3 мин, замер v4.1.5: 3m12s). Ждать имеет
+    # смысл только когда тег уже запушен — значит, релиз в процессе. Если тега нет,
+    # это настоящий дрейф (version.json без тега): ждать нечего, падаем сразу.
+    def tag_exists(name: str) -> bool:
+        try:
+            gh_json([f"repos/{repo}/git/ref/tags/{name}"], attempts=1)
+            return True
+        except Exception:  # 404 или сеть: решаем по latest ниже
+            return False
+
+    in_flight = tag_exists(expected_tag)
+    if not in_flight:
+        print(f"tag {expected_tag} is not on origin: no release in flight, "
+              f"not waiting (version.json без тега — настоящий дрейф)", file=sys.stderr)
+    deadline = time.monotonic() + (max(0, args.grace_seconds) if in_flight else 0)
     attempt, last_reason, release = 1, "", None
     while True:
         try:

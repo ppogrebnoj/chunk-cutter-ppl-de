@@ -74,7 +74,9 @@ jobs:
   release-assets:
     name: release assets match master (README one-liner)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # grace-поллинг ждёт публикации релиза (acceptance + release ~3 мин, верхняя
+    # граница 600 с); 15 мин покрывает ожидание и сами проверки с запасом.
+    timeout-minutes: 15
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       PYTHONUTF8: "1"
