@@ -98,6 +98,30 @@ $env:PROCESSOR_ARCHITECTURE = $env:_KI_SAVED_ARCH; $env:PROCESSOR_ARCHITEW6432 =
 Remove-Item Env:\_KI_SAVED_ARCH -ErrorAction SilentlyContinue; Remove-Item Env:\_KI_SAVED_WOW -ErrorAction SilentlyContinue
 Check-Ok ($a1 -eq 'AMD64' -and $a2 -eq 'AMD64') 'arch normalization' ("$a1 / $a2")
 
+# 7b. Get-PythonCandidates — общий перечислитель: форма, метки Source, дедуп, порядок FR-15.
+# Инварианты структурные (не зависят от того, какие Python установлены на машине).
+$cands = @(Get-PythonCandidates)
+$knownSrc = @('явный -Python', 'py -0p', 'реестр PythonCore', 'стандартный путь', 'PATH', 'PATH (ms-store алиас)')
+$propsOk = @($cands | Where-Object { (@($_.PSObject.Properties.Name) -join ',') -cne 'Path,Source,Is315' }).Count -eq 0
+$srcOk = @($cands | Where-Object { $knownSrc -notcontains $_.Source }).Count -eq 0
+$paths = @($cands | ForEach-Object { "$($_.Path)".ToLowerInvariant() })
+$dupOk = (@($paths | Select-Object -Unique).Count -eq $paths.Count)
+$noPathOk = @($cands | Where-Object { $_.Source -like 'PATH*' }).Count -eq 0
+$stdOk = @($cands | Where-Object { $_.Source -eq 'стандартный путь' -and $_.Is315 -ne $true }).Count -eq 0
+Check-Ok ($cands.Count -gt 0 -and $propsOk -and $srcOk -and $dupOk -and $noPathOk -and $stdOk) 'Get-PythonCandidates: shape/Source/dedup/no-PATH/3.15 marks' ("n=$($cands.Count) props=$propsOk src=$srcOk dup=$dupOk noPath=$noPathOk std=$stdOk")
+
+$expPy = Join-Path $tmp 'explicit-python.exe'
+$ce = @(Get-PythonCandidates -Explicit $expPy)
+$cp = @(Get-PythonCandidates -IncludePath)
+$lastStd = -1; $firstPath = -1
+for ($i = 0; $i -lt $cp.Count; $i++) {
+    if ($cp[$i].Source -eq 'стандартный путь') { $lastStd = $i }
+    if ($cp[$i].Source -like 'PATH*' -and $firstPath -lt 0) { $firstPath = $i }
+}
+$explicitFirst = ($ce.Count -gt 0 -and $ce[0].Path -eq $expPy)
+$pathAfterStd = ($firstPath -lt 0 -or $firstPath -gt $lastStd)
+Check-Ok ($explicitFirst -and $pathAfterStd) 'FR-15 order: explicit first, PATH only with -IncludePath and after standard paths' ("explicitFirst=$explicitFirst pathAfterStd=$pathAfterStd")
+
 # 8. файлы установки лежат в installer\; хеш bootstrap.ps1 — рядом с bootstrap.ps1 в корне
 $needInstaller = @('INSTALL.md', 'requirements.txt', 'requirements.lock')
 $missingInstaller = @($needInstaller | Where-Object { -not (Test-Path -LiteralPath (Join-Path $root ('installer\' + $_))) })
