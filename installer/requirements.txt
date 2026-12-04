@@ -8,11 +8,11 @@
 # numpy 2.5.5 — cp312..cp315, а эталонные цифры F1 сняты на 3.15.
 # Проверка колёс и обновлений: python installer/install_tools/pins.py [--latest] (см. installer/INSTALL.md).
 
-# Слоги для правила MAX/SYL (validator.py, bench/core.py). Импортируется лениво,
+# Слоги для правила MAX/SYL (validator.py / segment.py). Импортируется лениво,
 # поэтому без него fast-гейт зелёный, а валидатор падает на первой же проверке.
 pyphen==0.18.1
 
-# Опционально (только для BERT-подобных алгоритмов стенда bench/scorers.py: S12+):
+# Опционально (только для BERT-подобных алгоритмов архивного стенда, Э4/#65):
 #   python -m pip install sentence-transformers transformers
 # Для правила, валидатора и MCP-сервера они не нужны.
 

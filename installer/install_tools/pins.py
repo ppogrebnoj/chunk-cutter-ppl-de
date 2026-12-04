@@ -7,7 +7,7 @@
 
     python installer/install_tools/pins.py             # матрица колёс по версиям Python
     python installer/install_tools/pins.py --latest    # обновления на PyPI (для человека)
-    python installer/install_tools/pins.py --write bench/results/deps.json   # ТОЛЬКО вручную
+    python installer/install_tools/pins.py --write installer/deps-snapshot.json   # ТОЛЬКО вручную
     python installer/install_tools/pins.py --report --out-md /tmp/a.md --out-json /tmp/a.json
                                                        # info-режим: ничего не пишет в репозиторий
 
@@ -46,7 +46,7 @@ CACHE_TTL = 6 * 3600           # 6 часов — чтобы не дёргать
 _PYPI_DEAD = {"until": 0.0}    # после первого сбоя: не ползать по сети за каждым пакетом
 
 FILES = [(str(P.REQS.relative_to(P.ROOT)), (P.REQUIRED_MINOR,), "пины проекта")]
-SNAPSHOT_DEFAULT = P.ROOT / "bench" / "results" / "deps.json"
+SNAPSHOT_DEFAULT = P.ROOT / "installer" / "deps-snapshot.json"
 LOCK_NAME = str(P.LOCK.relative_to(P.ROOT))
 
 
@@ -339,7 +339,7 @@ def report_markdown(report: dict) -> str:
         "",
         "> " + report["schedule_note"],
         "> Решение об обновлении принимается вручную: отчёт не меняет `requirements.lock`, ",
-        "> `requirements.txt` и `bench/results/deps.json`.",
+        "> `requirements.txt` и `installer/deps-snapshot.json`.",
     ]
     return "\n".join(head)
 
@@ -350,7 +350,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--json", action="store_true", help="машинный вывод")
     ap.add_argument("--no-cache", action="store_true", help="не использовать кэш PyPI")
     ap.add_argument("--write", metavar="ФАЙЛ", nargs="?", const=str(SNAPSHOT_DEFAULT), default="",
-                    help="ВРУЧНУЮ записать снимок обновлений (по умолчанию bench/results/deps.json)")
+                    help="ВРУЧНУЮ записать снимок обновлений (по умолчанию installer/deps-snapshot.json)")
     ap.add_argument("--report", action="store_true",
                     help="report-only: Markdown + JSON, без записи в репозиторий")
     ap.add_argument("--out-md", default="", help="куда записать Markdown (вне репозитория)")

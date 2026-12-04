@@ -27,8 +27,7 @@ Ich habe bei der Firma „Paritet-K“ gearbeitet.
 Ориентир: 52 предложения ≈ 40–60 минут. Можно частями, по разделам.
 
 **Что будет потом.** Я прогоню вашу новую разметку через судью и покажу, где правило
-с вами не согласно. Старые разбивки — в конце файла (приложение), но размечайте
-**не глядя** на них.
+с вами не согласно. Размечайте **не глядя** на старые разбивки (они остаются в git-истории).
 
 ---
 
@@ -257,62 +256,3 @@ Diejenigen, die Flexibilität zeigen / und über entsprechende Erfahrung verfüg
 **[iter8-s16-aussichten]** 15 слов · было блоков: 4
 Wer flexibel ist / und die passende Erfahrung mitbringt, / hat auf dem Arbeitsmarkt / sehr gute Aussichten.
 →
-
----
-
-## Приложение: как было раньше (для сравнения, не редактировать)
-
-| id | старая разбивка |
-|---|---|
-| iter1-umfassen-heizung | Meine Dienstleistungen umfassen \| nicht nur die Arbeit an Heizungsanlagen, \| sondern auch die komplette Installation \| von Wasser- und Abwassersystemen. |
-| iter3-c5-weil | Ich weiß es, \| weil er müde ist. |
-| iter3-c4-dann | Er kam dann nach Hause. |
-| iter4-s1-geschaeftsidee | Heute möchte ich \| meine Geschäftsidee vorstellen. |
-| iter4-s2-sanitaer-trunc | In meinem Heimatland habe ich \| als Selbstständiger im Bereich \| Sanitär- und Heizungstechnik gearbeitet. |
-| iter4-s3-heizungsanlagen | Mein Service umfasst \| die Installation, Wartung und Reparatur \| von Heizungsanlagen wie Gas-, Elektro- und Holzkesseln. |
-| iter4-s4-komplettservice | Das Besondere an meinem Angebot ist \| der Komplettservice aus einer Hand, \| von der Planung und Neuinstallation \| bis zur regelmäßigen Wartung und Notfallreparatur. |
-| iter4-s5-zielgruppe-cop | Meine Zielgruppe sind \| Privatkunden und Hausverwaltungen. |
-| iter4-s6-dass-weil | Ich denke, dass \| diese Idee sehr gute Chancen \| auf dem Markt hat, \| weil kompetente Handwerker \| immer gefragt sind. |
-| iter4b-s3-asyndeton | Mein Service umfasst die Installation, \| Wartung und Reparatur von Heizungsanlagen \| wie Gas-, Elektro- und Holzkesseln. |
-| iter4b-s6-weil-block | Ich denke, dass \| diese Idee sehr gute Chancen \| auf dem Markt hat, \| weil kompetente Handwerker immer gefragt sind. |
-| iter5-s3-relativ | Das ist ein Unternehmen, \| das Tresore und Sicherheitslösungen \| für Banken produziert. |
-| iter5-s9-genitiv | Später habe ich als Leiter \| des Konstruktionsbüros gearbeitet. |
-| iter5-s12-direktor | Schließlich habe ich die Position \| des Technischen Direktors übernommen. |
-| iter5-s13-conj-det | In dieser Rolle war ich \| für die gesamte technische Strategie, \| die Optimierung der Produktionsprozesse \| und die strategische Planung verantwortlich. |
-| iter5-s5-propn-adv | Das Unternehmen hat Standorte \| in der Ukraine \| sowie in Polen \| und exportiert seine Produkte \| in mehr als fünfundfünfzig Länder. |
-| iter5b-s2-bei-der-firma | Ich habe bei \| der Firma „Paritet-K“ gearbeitet. |
-| iter6-min2-fuer-mich-ist | Für mich ist \| eine gute Arbeitsatmosphäre \| sehr wichtig. |
-| iter6-min2-taegliche-motivation | Sie gibt mir \| tägliche Motivation. |
-| iter6-min2-erstens-ist | Erstens ist \| Jobsicherheit wichtig. |
-| iter6-min2-gibt-vertrauen | Ein stabiler Job \| gibt Vertrauen. |
-| iter6-min2-drittens-ist | Drittens ist \| eine offene Kommunikation wichtig. |
-| iter6-min2-gute-kollegen | Gute Kollegen \| unterstützen sich gegenseitig. |
-| iter6-min2-arbeitsklima-muss | Das Arbeitsklima \| muss respektvoll sein. |
-| iter6-min2-gute-kommunikation-war | Gute Kommunikation \| war mir sehr wichtig. |
-| iter6-min2-selbststaendiger-klimaanlagen | Nach der Arbeit habe ich \| als Selbstständiger \| Klimaanlagen installiert. |
-| iter6-min2-heizungsanlagen-eingebaut | Im Winter habe ich \| Heizungsanlagen eingebaut. |
-| iter7-c12-als-technischer | Ich habe als \| Technischer Direktor gearbeitet. |
-| iter7-c12-neue-dinge | Wenn man \| neue Dinge lernen kann, \| bleibt man motiviert. |
-| iter7-c12-wichtigen-menschen | Ich möchte von \| einem für mich \| wichtigen Menschen erzählen. |
-| iter7-c13-moeglichkeit-sich | Die Möglichkeit, \| sich weiterzuentwickeln, ist wichtig, \| zum Beispiel durch Kurse \| oder neue Aufgaben. |
-| iter7-c13-gelernt-bin | Mein Vater war Schweißer \| und ich habe auch Schweißer gelernt, \| bin aber Schweißingenieur. |
-| iter7-c13-getan-was | Aber mein Vater hat \| alles für uns getan, \| was er konnte. |
-| iter7-c13-ich-glaube-er | Ich glaube, \| er hätte mir \| noch viel zeigen können. |
-| iter7-seg2-erhat-meine-einstellung | Er hat \| meine Einstellung zur Arbeit \| stark beeinflusst. |
-| iter8-s1-arbeitsuche-ukraine | Ich möchte \| über die Arbeitssuche \| in der Ukraine erzählen. |
-| iter8-s2-online | Heute macht man \| fast alles online. |
-| iter8-s3-jobportale | Die meisten Jobs \| findet man auf Jobportalen \| wie Work.ua oder Rabota.ua \| und auf LinkedIn. |
-| iter8-s4-tipps | Tipps von Freunden sind \| auch sehr wichtig. |
-| iter8-s5-agenturen | Es gibt auch \| private Agenturen \| für die Arbeitssuche. |
-| iter8-s6-kontakt | Der erste Kontakt ist \| meistens online. |
-| iter8-s7-lebenslauf | Man schickt den Lebenslauf \| über ein Portal \| oder per E-Mail. |
-| iter8-s8-anschreiben | Im Gegensatz zu Deutschland ist \| ein Anschreiben in der Ukraine \| oft sehr kurz \| oder wird gar nicht benötigt. |
-| iter8-s9-lebenslauf-wichtigst | Das Wichtigste ist \| ein gut geschriebener Lebenslauf. |
-| iter8-s10-schritte | Der Bewerbungsprozess besteht \| in der Regel \| aus zwei bis drei Schritten. |
-| iter8-s11-erstgespraech | Zuerst gibt es \| ein kurzes Erstgespräch \| mit einem Personalleiter (Personalmanager). |
-| iter8-s12-vorstellungsgespraech | Danach folgt \| ein fachliches Vorstellungsgespräch \| mit dem Abteilungsleiter. |
-| iter8-s13-testaufgabe | Anders als in Deutschland ist es \| oft auch notwendig, \| eine kleine Testaufgabe zu erledigen (lösen). |
-| iter8-s14a-sagen | Zusammenfassend möchte ich sagen: |
-| iter8-s14b-jobsuche | Die Jobsuche in der Ukraine ist \| ein schneller und moderner Prozess. |
-| iter8-s15-chancen | Diejenigen, die Flexibilität zeigen \| und über entsprechende Erfahrung verfügen, \| haben gute Chancen \| auf dem Arbeitsmarkt. |
-| iter8-s16-aussichten | Wer flexibel ist \| und die passende Erfahrung mitbringt, \| hat auf dem Arbeitsmarkt \| sehr gute Aussichten. |
