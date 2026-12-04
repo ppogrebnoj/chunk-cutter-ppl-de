@@ -5,7 +5,7 @@ function Invoke-Step_snippet {
     if (-not (Test-Path -LiteralPath $py)) {
         return New-StepResult -Id 'snippet' -Status BLOCK -Rc 2 -Detail '.venv missing' -NextCmd 'bootstrap.ps1 -Steps venv,deps,snippet'
     }
-    $resources = if ($Ctx.ModelsDir) { $Ctx.ModelsDir } else { Join-Path $Ctx.Root '.stanza\models' }
+    $resources = Get-StanzaResourcesDir -Root $Ctx.Root -ModelsDir $Ctx.ModelsDir
     $entry = [ordered]@{
         command = $py
         args = @((Join-Path $Ctx.Root 'MCP-chunk-cutter-ppl-de\server.py'))

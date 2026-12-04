@@ -9,7 +9,7 @@ function Invoke-Step_acceptance {
     }
     # Приёмка (doctor + smoke + mcp_probe) должна видеть тот же каталог моделей,
     # что и шаг models: без env ищется %LOCALAPPDATA%\StanfordNLP и всё падает.
-    $resources = if ($Ctx.ModelsDir) { $Ctx.ModelsDir } else { Join-Path $Ctx.Root '.stanza\models' }
+    $resources = Get-StanzaResourcesDir -Root $Ctx.Root -ModelsDir $Ctx.ModelsDir
     $oldStan = $env:STANZA_RESOURCES_DIR
     $oldUtf8 = $env:PYTHONUTF8
     $env:STANZA_RESOURCES_DIR = $resources

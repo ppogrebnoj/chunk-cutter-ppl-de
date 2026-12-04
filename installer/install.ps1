@@ -59,7 +59,7 @@ function Show-FinalSummary {
         $vj = Join-Path $Ctx.Root 'MCP-chunk-cutter-ppl-de\version.json'
         $ver = (Get-Content -LiteralPath $vj -Raw -Encoding UTF8 | ConvertFrom-Json).server_version
     } catch { }
-    $resources = if ($Ctx.ModelsDir) { $Ctx.ModelsDir } else { Join-Path $Ctx.Root '.stanza\models' }
+    $resources = Get-StanzaResourcesDir -Root $Ctx.Root -ModelsDir $Ctx.ModelsDir
     $venvPy = Join-Path $Ctx.Root '.venv\Scripts\python.exe'
     $py = if (Test-Path -LiteralPath $venvPy) { $venvPy } elseif ($Ctx.PythonPath) { $Ctx.PythonPath } else { $venvPy }
     $head = if ($Final.ok) { '=== ГОТОВО' } else { "=== ИТОГ (code $($Final.code))" }
