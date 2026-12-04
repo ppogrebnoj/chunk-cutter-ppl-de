@@ -9,13 +9,13 @@
       "stage": "fast",
       "cost": {"warm_s": 1.9, "cold_s": 2.0},
       "timeout_s": 120,
-      "flags": ["--json", "--soft-models"],
+      "flags": ["--json"],
       "env": [],
       "side_effects": ["none"],
       "requires": ["python315_x64", "venv"],
       "status_map": {"0": "OK", "1": "FAIL"},
       "callers": ["install.ps1 -Check doctor", "smoke.yml", "steps/doctor.ps1", "acceptance.py"],
-      "notes": "--soft-models зарезервирован; текущие вызывающие его не передают"
+      "notes": ""
     },
     {
       "name": "models",

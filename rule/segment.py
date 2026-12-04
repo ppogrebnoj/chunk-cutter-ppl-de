@@ -5,7 +5,7 @@
 динамическое программирование по всем вариантам нарезки. Ограничения и веса — из
 config.json (раздел "segment"), в коде немецких слов и чисел нет.
 
-Правила (что запрещено и почему — RULE_V3.md):
+Правила (что запрещено и почему — RULE.md):
   * 2–6 слов в блоке (7 — предупреждение), 7+ слогов в слове -> не длиннее 3 слов;
   * нельзя резать сразу после служебного слова (ADP/DET/CCONJ/SCONJ/PART);
   * нельзя резать между предлогом и его существительным;
@@ -16,7 +16,7 @@ config.json (раздел "segment"), в коде немецких слов и �
 CLI:
   python rule/segment.py --text "Ich habe bei der Firma gearbeitet."
   python rule/segment.py --file page.txt        # страница целиком
-  python rule/segment.py --set ../../bench/sets/heldout_51.jsonl --f1
+  python rule/segment.py --set ../bench/sets/heldout_51.jsonl
   python rule/segment.py --text "..." --check   # + проверка валидатором
 """
 import argparse
@@ -29,9 +29,6 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 import normalize as N
 import validator as V
-
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
 
 load_cfg = V.load_cfg   # числа — из config.json (раздел segment)
 
@@ -104,7 +101,7 @@ def dp_mean(sc, s, cfg, forbidden):
     n = s.n
     min_lex, cap, ideal, w = cfg["min_lex"], cfg["cap_lex"], cfg["ideal_lex"], cfg["w_len"]
     syl = cfg.get("syllables") or {}
-    # Q22 (блок из 1 слова) — исключение ТОЛЬКО для валидатора: в нарезке оно
+    # Блок из 1 слова — исключение ТОЛЬКО для валидатора: в нарезке оно
     # ухудшает F1 на 52 (0.777 -> 0.759), на 51 не меняет.
     allow1 = False
     KMAX = max(2, n // max(min_lex, 1))
@@ -155,7 +152,7 @@ def dp_mean(sc, s, cfg, forbidden):
 
 def enforce(bounds, s, cfg):
     min_lex, cap = cfg["min_lex"], cfg["cap_lex"]
-    # Q22 (блок из 1 слова) — исключение ТОЛЬКО для валидатора: в нарезке оно
+    # Блок из 1 слова — исключение ТОЛЬКО для валидатора: в нарезке оно
     # ухудшает F1 на 52 (0.777 -> 0.759), на 51 не меняет.
     allow1 = False
     bounds = sorted(set(bounds))
@@ -222,7 +219,7 @@ def bounds_of(sentence, cfg=None, pipeline=None):
 def segments_of_text(text, cfg=None, pipeline=None, do_normalize=True):
     """Страница/абзац -> (список предложений с блоками, правки нормализации).
 
-    Нормализация (Q13) чинит только технический мусор: неразрывные пробелы, мягкие
+    Нормализация чинит только технический мусор: неразрывные пробелы, мягкие
     переносы, лигатуры, прямые кавычки, переводы строк. Слова не меняются.
     """
     cfg = cfg or load_cfg()
@@ -257,7 +254,6 @@ def main():
     ap.add_argument("--text")
     ap.add_argument("--file")
     ap.add_argument("--set")
-    ap.add_argument("--f1", action="store_true")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--config")
     ap.add_argument("--json", action="store_true")

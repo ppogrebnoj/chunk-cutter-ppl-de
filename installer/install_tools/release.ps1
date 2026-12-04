@@ -3,7 +3,7 @@
     release.ps1 — сборка ассетов релиза установки (вызывается CI по тегу v*).
 
     Версия берётся из MCP-chunk-cutter-ppl-de/version.json (единственный источник):
-        "server_version": "4.0.6"  ->  тег v4.0.6
+        "server_version": "X.Y.Z"  ->  тег vX.Y.Z
     Ассеты: bootstrap.ps1(.sha256), chunk-cutter-ppl-de-source.zip(.sha256)
     и RELEASE_BODY.md (одновременно --notes-file и плоский ассет).
     Хеши и коды выхода в теле релиза НЕ захардкожены: они читаются из
@@ -59,9 +59,9 @@ Get-ChildItem -LiteralPath $Root -Force | Where-Object { $skip -notcontains $_.N
 }
 $zip = Join-Path $OutDir 'chunk-cutter-ppl-de-source.zip'
 if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
-# Не Compress-Archive: он не ставит флаг UTF-8 у имён внутри архива, и кириллица
-# распаковывается как «ð+ÐÇð¦ð¦ð©ð+ð¥» вместо «правило». CreateFromDirectory с явным
-# entryNameEncoding=UTF8 записывает флаг, и имена читаются правильно везде.
+# Не Compress-Archive: он не ставит флаг UTF-8 у имён внутри архива, и кириллические
+# имена распаковываются в mojibake. CreateFromDirectory с явным entryNameEncoding=UTF8
+# записывает флаг, и имена читаются правильно везде.
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [System.IO.Compression.ZipFile]::CreateFromDirectory(
     $stage, $zip,
@@ -73,7 +73,7 @@ $zsumComputed = Get-Sha $zip
 $zsum = (((Get-Content -LiteralPath "$zip.sha256" -Raw -Encoding ASCII) -split '\s+')[0]).ToLowerInvariant()
 if ($zsum -ne $zsumComputed) { throw "source.zip.sha256 не совпадает с архивом: $zsum != $zsumComputed" }
 
-# Единственный источник кодов выхода — реестр флагов; код 6 больше не существует.
+# Единственный источник кодов выхода — реестр флагов (docs/flags.json).
 $regPath = Join-Path $Root 'docs\flags.json'
 if (-not (Test-Path -LiteralPath $regPath)) { throw 'нет docs/flags.json' }
 $reg = Get-Content -LiteralPath $regPath -Raw -Encoding UTF8 | ConvertFrom-Json

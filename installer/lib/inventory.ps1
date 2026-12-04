@@ -138,7 +138,7 @@ function Get-InvPyProbe {
     $pipFound = $false; $pip = ""; $pipUnknown = $false; $venv = $false; $ep = $false; $venvUnknown = $false
     if ($out.Count -ge 4) {
         $ver = "$($out[0])".Trim()
-        if ($shared) {   # источник правды — scripts\_env.ps1
+        if ($shared) {   # источник правды — installer\lib\env.ps1
             $ver = "$($shared.Version) " + $(if ("$($shared.Bits)" -eq '64') { 'x64' } else { 'x86' })
         }
         if ($ver -match "^(\d+)\.(\d+)\.(\d+)\s+(x64|x86)$") { $major = [int]$matches[1]; $minor = [int]$matches[2] }

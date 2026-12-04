@@ -112,9 +112,6 @@ def _async_tool(name: str, description: str):
 LANGUAGE = "de"
 PROCESSORS = "tokenize,mwt,pos,lemma,depparse"   # правило работает на зависимостях
 
-# Сколько символов в секунду при чтении вслух — для оценки пауз (не обязательный параметр)
-DEFAULT_CHARS_PER_SEC = 4.0
-
 # Правило сегментации (validator.py + config.json) живёт отдельно от сервера.
 # Путь — переменная окружения RULE_ROOT (поле env в mcp.json), иначе — дефолт:
 # папка «правило» рядом с этим файлом (MCP-chunk-cutter-ppl-de/../rule). Так сервер
@@ -381,12 +378,9 @@ def _load_rule() -> None:
     global _RULE, _RULE_NOTE
     root = _rule_root()
     path = os.path.join(root, "validator.py")
-    if not os.path.exists(path):          # старое имя (reference/validator_v3.py)
-        path = os.path.join(root, "reference", "validator_v3.py")
     if not os.path.exists(path):
         _RULE_NOTE = (
-            f"правило не подключено: в {root} нет validator.py "
-            f"(искали также reference/validator_v3.py); проверьте RULE_ROOT")
+            f"правило не подключено: в {root} нет validator.py; проверьте RULE_ROOT")
         _log("RULE_STATUS: %s; RULE_ROOT=%s" % (_RULE_NOTE, root))
         return
     try:

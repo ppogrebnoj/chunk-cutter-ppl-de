@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Валидатор разбивки V3 (итерация 4).
+"""Валидатор разбивки V4.
 
 Проверяет готовую разбивку предложения на блоки по правилам, выведенным из разметки
 заказчика (52 + 51 = 103 предложения, 518 блоков, 415 резов).
@@ -15,7 +15,6 @@
 CLI:
   python rule/validator.py --text "Ich habe bei der Firma gearbeitet." --blocks "Ich habe|bei der Firma gearbeitet."
   python rule/validator.py --set bench/sets/heldout_51.jsonl
-  python rule/validator.py --self-test
 """
 import argparse
 import io
@@ -42,7 +41,7 @@ DEFAULT_CFG = {
     },
     "one_word": {
         "allow_final_verb": True,
-        "allow_abbrev": ["etc.", "etc", "usw.", "usw", "bzw.", "bzw", "bzw", "vgl.", "ca."],
+        "allow_abbrev": ["etc.", "etc", "usw.", "usw", "bzw.", "bzw", "vgl.", "ca."],
         "allow_parenthetical": True,
         "allow_list_item": True,
     },
