@@ -20,7 +20,12 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DOCS = ["README.md", "installer/INSTALL.md"]
+# Э8 (#87): все пользовательские документы, а не только README/INSTALL (как было в #60).
+DOCS = [
+    "README.md", "installer/INSTALL.md",
+    "MCP-chunk-cutter-ppl-de/README.md", "bench/README.md",
+    "docs/merge-gate.md", "RULE.md", "SPEC.md", "QUESTIONS.md",
+]
 
 MANIFEST_NAMES = {c["name"] for c in json.loads(
     (ROOT / "installer" / "lib" / "checks" / "manifest.json").read_text(encoding="utf-8"))["checks"]}
