@@ -378,7 +378,7 @@ python -m unittest discover -s scripts/tests -p 'test_pins*.py'
 powershell -NoProfile -File scripts\tests\test-contract.ps1
 ```
 
-`bench/results/deps.json` — ручной снимок для MCP-сервера, его обновляет разработчик
-командой `python installer/install_tools/pins.py --write bench/results/deps.json` вместе
+`installer/deps-snapshot.json` — ручной снимок для MCP-сервера, его обновляет разработчик
+командой `python installer/install_tools/pins.py --write installer/deps-snapshot.json` вместе
 с решением об апдейте. В `pipeline_info().updates` сервер показывает `as_of` и поле
 `stale: true`, если снимок старше 14 дней.

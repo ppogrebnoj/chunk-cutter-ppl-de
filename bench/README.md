@@ -1,75 +1,44 @@
-# Стенд испытания алгоритмов
+# bench — машинные наборы и их сборка
 
-Сравнение алгоритмов нарезки на одном каркасе: **одинаковый DP и ограничения**, отличается
-только функция оценки границы. Поэтому разницу в цифрах даёт именно алгоритм.
+Стенд сравнения алгоритмов **архивирован** (Э4, #65): удалён с master, сохранён
+в git-истории. Здесь остались только сборка наборов из разметки заказчика и сами наборы.
 
-## Запуск
-
-```bash
-# 52 предложения, все алгоритмы, сетка параметров, с запретами V4
-python bench/run_bench.py --set corpus52 --algo all --grid --constraints
-
-# только один алгоритм, «из коробки»
-python bench/run_bench.py --set corpus52 --algo S1
-
-# 150 предложений (слепой режим, пока нет разметки)
-python bench/run_bench.py --set heldout --algo S1,S4,S12,S2,S6,B1 --constraints \
-       --params-json bench/results/best_params.json
-
-# документ для просмотра глазами
-python bench/make_review.py --set heldout --algos S1:d,S1,S4,S11 --per-register 3
-
-# сборка наборов прямо из markdown-разметки заказчика
-python bench/build_sets.py                    # -> sets/corpus52.jsonl, sets/heldout_51.jsonl
-python bench/pcache.py                        # кэш разборов (один раз)
-python bench/audit.py                         # что нарушает сама разметка заказчика
-python bench/experiments.py --stage all       # все замеры (варианты запретов, cap, однословные блоки, штрафы, сетка)
-python rule/validator.py --set bench/sets/heldout_51.jsonl
-
-# наборы после правки разметки заказчика
-python bench/run_bench.py --set file:bench/sets/corpus52.jsonl   --algo all --grid --constraints --syl --pen
-python bench/run_bench.py --set file:bench/sets/heldout_51.jsonl --algo S1,S2,S3,S4,S11,B1 --constraints --syl --pen --params-json bench/results/best_params.json
-
-# статистика эталонной разметки (длины, слоги, где резать нельзя)
-python bench/analyze_gold.py --set bench/sets/corpus52.jsonl
-```
-
-Флаги: `--constraints` (запреты V4), `--syl` (7+ слогов → max 3 слова),
-`--pen` (мягкие штрафы: внутри NP / перед AUX / подлежащее+глагол), `--grid` (сетка параметров),
-`--params-json` (найденные лучшие параметры).
-
-## Файлы
+## Что осталось
 
 | Файл | Что |
 |---|---|
-| `core.py` | разбор Stanza (Parsed), ограничения, DP (`sum` и `mean`), метрики |
-| `scorers.py` | 12 оценок границы (S1…S13) |
-| `run_bench.py` | прогон, таблицы, `results/summary_*.md/.json`, `results/<set>_<algo>.jsonl` |
-| `make_review.py` | документ «предложение × алгоритмы» для просмотра глазами |
-| `cache/` | кэш оценок (чтобы сетка параметров не пересчитывала модели) |
-| `results/` | все цифры и нарезки |
+| `build_sets.py` | сборка `sets/corpus52.jsonl` и `sets/heldout_51.jsonl` из `data/MARKUP_52.md` / `data/MARKUP_51.md` (stdlib-only: json/os/re/sys) |
+| `sets/corpus52.jsonl` | настройка правила (52 предложения, деловой стиль) |
+| `sets/heldout_51.jsonl` | проверка правила (51 предложение, энциклопедические и новостные) |
+| `sets/heldout_150.jsonl` | **заморожен**: слепок списка 150 без строителя (удалён в iter20); схема старая (`text`, `blocks: []`). При доразметке 99 — расширить `build_sets.py`. Данные будущей разметки не удаляем. |
 
-## Алгоритмы
+```bash
+python bench/build_sets.py                 # пересобрать наборы после правки разметки
+python rule/validator.py --set bench/sets/heldout_51.jsonl
+```
 
-| ID | Что | Нужно |
-|---|---|---|
-| B0 | без резов | — |
-| B1 | только пунктуация | — |
-| B2 | только длина | — |
-| S1 | LCA по дереву зависимостей (порт `subtitle2go`, Apache-2.0) | Stanza depparse |
-| S2 | расстояние по дереву составляющих (EMNLP-2024) | Stanza constituency |
-| S3 | тип составляющей на границе | Stanza constituency |
-| S4 | гибрид S1+S2 | оба |
-| S6 | TextTiling (эмбеддинги `all-MiniLM-L6-v2`) | sentence-transformers |
-| S7 | MLM-пунктуация (mBERT) | transformers |
-| S8–S10 | MLM-пунктуация (нем. BERT, 3 набора знаков) | transformers |
-| S11 | MLM только запятая (mBERT) | transformers |
-| S12–S13 | гибриды «составляющие + MLM» | оба |
+CI-гейт байт-в-байт (`smoke.yml`): `build_sets.py` + `git diff --exit-code -- bench/sets`.
+Existence-чеки наборов — `rule/smoke_test.py` и `installer/lib/checks/doctor.py`.
 
-## Ограничения (одинаковые для всех)
+## Возврат стенда (из git-истории)
 
-- `base` — всегда: не резать перед знаком препинания, внутри дефисного слова, после открывающей кавычки.
-- `--constraints` — запреты V4: не резать сразу после предлога, блок не кончается
-  служебным словом, механика пунктуации. Рез на границе PP-определения НЕ запрещён
-  (это мягкий штраф, см. `RULE.md` §2).
-- Длина блока: минимум 2, максимум 7 лексических слов (как в правиле).
+Стенд (`core.py`, `scorers.py`, `run_bench.py`, `experiments.py`, `make_review.py`,
+`analyze_gold.py`, `audit.py`, `pcache.py`, `results/best_params.json`) удалён в Э4.
+Вернуть — из коммита до удаления:
+
+```bash
+git log --oneline -- bench/core.py          # найти коммит до удаления
+git checkout <commit>^ -- bench/            # восстановить стенд
+```
+
+**Архив не самодостаточен — prerequisites возврата:**
+- scorers S2/S3/S4 и `pcache`/`audit`/`analyze_gold` требуют **constituency-модель**
+  Stanza сверх контрактных 5 процессоров (`tokenize,mwt,pos,lemma,depparse`);
+- scorers S6–S13 требуют `transformers`/`sentence-transformers` и онлайн-загрузки
+  моделей — против офлайн-принципа проекта;
+- строитель `heldout_150` отсутствует (удалён в iter20);
+- кэш оценок `bench/cache/` — gitignored, в истории его нет;
+- `run_bench.py` заморожен и сломан (`f_q4` не определён, ключ `pp_inner` не существует).
+
+Исторические замеры стенда зафиксированы в `RULE.md` §4 (0.684 на 51 против приёмочных
+0.686 — разница в исправленном списке открывающих кавычек). Это история, не число приёмки.

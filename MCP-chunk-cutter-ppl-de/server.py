@@ -272,13 +272,13 @@ _UPDATES_STALE_DAYS = 14
 def _updates_info() -> dict:
     """Обновления зависимостей — по ручному снимку, без сети и без оценок.
 
-    bench/results/deps.json пишет разработчик вручную:
-    `python installer/install_tools/pins.py --write bench/results/deps.json`.
+    installer/deps-snapshot.json пишет разработчик вручную:
+    `python installer/install_tools/pins.py --write installer/deps-snapshot.json`.
     Workflow deps-watch только сообщает о новых версиях в issue и ничего не коммитит.
     Файла нет или он битый -> {"available": false}: сервер не падает и ничего не выдумывает.
     """
     try:
-        path = Path(_BASE_DIR).parent / "bench" / "results" / "deps.json"
+        path = Path(_BASE_DIR).parent / "installer" / "deps-snapshot.json"
         data = json.loads(path.read_text(encoding="utf-8"))
         as_of = str(data.get("as_of") or "")
         stale = None
