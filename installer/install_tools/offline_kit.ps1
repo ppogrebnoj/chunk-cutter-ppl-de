@@ -7,6 +7,7 @@
 
     make:  pip download --only-binary=:all: -r requirements.lock -d <tmp>\wheels
     unpack: сверка SHA256 -> распаковка -> копирование исходников/моделей.
+    Колёса unpack НЕ ставит: ручная офлайн-установка из <unpack>\wheels (INSTALL.md §4).
     Перезапись существует только с -Force.
 #>
 [CmdletBinding()]
@@ -55,7 +56,7 @@ function New-Kit {
     }
     $md = if ($ModelsDir) { $ModelsDir } else { Join-Path $TargetDir '.stanza\models' }
     if (Test-Path -LiteralPath $md) { Copy-Item -LiteralPath (Join-Path $md '*') -Destination $models -Recurse -Force }
-    $zip = Join-Path $ArtifactDir 'stanza-offline-kit.zip'
+    $zip = Join-Path $ArtifactDir 'chunk-cutter-offline-kit.zip'
     if (Test-Path -LiteralPath $zip) {
         if (-not $Force) { throw "есть $zip; нужен -Force для перезаписи" }
         Remove-Item -LiteralPath $zip -Force
@@ -68,7 +69,7 @@ function New-Kit {
         $false,
         (New-Object System.Text.UTF8Encoding($false)))
     $hash = Get-Sha $zip
-    [IO.File]::WriteAllText("$zip.sha256", "$hash  stanza-offline-kit.zip`n", (New-Object System.Text.UTF8Encoding($false)))
+    [IO.File]::WriteAllText("$zip.sha256", "$hash  chunk-cutter-offline-kit.zip`n", (New-Object System.Text.UTF8Encoding($false)))
     Write-Host "готово: $zip (SHA256 $hash)"
 }
 

@@ -168,7 +168,7 @@ if ($OfflineKit) {
     # Установка из набора не реализована: честный BLOCK с готовой ручной командой
     # распаковки, а не ложный code=0 от заглушки.
     $unpack = "powershell -File installer\install_tools\offline_kit.ps1 -Action unpack -Archive `"$OfflineKit`" -TargetDir `"$Root`" -Force"
-    Emit ([pscustomobject][ordered]@{ code = 2; ok = $false; retryable = $false; detail = "install from offline kit is not implemented; unpack manually: $unpack" })
+    Emit ([pscustomobject][ordered]@{ code = 2; ok = $false; retryable = $false; detail = "install from offline kit is not implemented; unpack manually: $unpack (offline wheels install: installer\INSTALL.md §4)" })
     exit 2
 }
 
