@@ -5,7 +5,7 @@ function Invoke-Step_models {
     if (-not (Test-Path -LiteralPath $py)) {
         return New-StepResult -Id 'models' -Status BLOCK -Rc 2 -Detail '.venv missing' -NextCmd 'bootstrap.ps1 -Steps venv,deps,models'
     }
-    $resources = if ($Ctx.ModelsDir) { $Ctx.ModelsDir } else { Join-Path $Ctx.Root '.stanza\models' }
+    $resources = Get-StanzaResourcesDir -Root $Ctx.Root -ModelsDir $Ctx.ModelsDir
     $runner = Join-Path $Ctx.Root 'scripts\run_checks.py'
 
     # Базовый контракт — 5 процессоров (~315 МБ, 8 каталогов в de, без de/default.zip).
