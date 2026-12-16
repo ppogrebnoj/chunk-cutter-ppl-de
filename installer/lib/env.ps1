@@ -44,6 +44,39 @@ function Ensure-GitOnPath {
     return $p
 }
 
+# Node.js нужен агенту Pi; сам MCP-сервер и скрипты правила работают на Python.
+# MSI ставит в %ProgramFiles%\nodejs и пишет PATH в Machine — уже запущенный
+# процесс видит старый PATH, поэтому ищем бинарник и в известном месте (как для Git).
+function Find-NodePath {
+    $cmd = Get-Command node -ErrorAction SilentlyContinue
+    if ($cmd -and $cmd.Source) { return $cmd.Source }
+    $cands = @(
+        (Join-Path $env:ProgramFiles 'nodejs\node.exe'),
+        (Join-Path ${env:ProgramFiles(x86)} 'nodejs\node.exe'),
+        (Join-Path $env:LOCALAPPDATA 'Programs\nodejs\node.exe')
+    )
+    foreach ($p in $cands) {
+        if ($p -and (Test-Path -LiteralPath $p -PathType Leaf)) { return $p }
+    }
+    return ''
+}
+
+function Ensure-NodeOnPath {
+    $p = Find-NodePath
+    if ($p) {
+        $dir = Split-Path -Parent $p
+        if (($env:Path -split ';') -notcontains $dir) { $env:Path = $dir + ';' + $env:Path }
+    }
+    return $p
+}
+
+function Test-IsAdmin {
+    try {
+        $wid = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+        return $wid.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    } catch { return $false }
+}
+
 function Get-MachineArch {
     $a = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
     if (-not $a) { $a = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture }

@@ -8,7 +8,7 @@
   ],
   "exit_codes_note": "Code 5 / DELIVERY added; code 2 redefined as BLOCK (not delivery). Before installer/install.ps1 is available => 5; after it exists but the invocation is broken => 4.",
   "checks": ["inventory", "doctor", "models", "acceptance", "mcp_probe", "server_check", "plan", "mcp", "status", "capabilities"],
-  "steps": ["winget", "powershell", "python", "git", "workspace", "venv", "deps", "models", "snippet", "doctor", "acceptance"],
+  "steps": ["winget", "powershell", "python", "git", "node", "workspace", "venv", "deps", "models", "snippet", "doctor", "acceptance"],
   "exit_codes": {
     "0": "OK / SKIP",
     "1": "FAIL non-retryable",

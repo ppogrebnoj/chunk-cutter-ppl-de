@@ -11,15 +11,12 @@ PowerShell 7.7 — опционально).
 
 ### 1. Скачать и проверить — установка не запускается
 
-Скопируйте блок целиком, вставьте в PowerShell и нажмите Enter. Если последняя
-строка останется в приглашении `PS>`, нажмите Enter ещё раз: она ничего не устанавливает.
+Скопируйте строку целиком, вставьте в PowerShell и нажмите Enter: она только скачивает
+файлы и сверяет хеш, ничего не устанавливает. Строка одна намеренно: консоль Windows
+PowerShell 5.1 вставляет многострочные блоки в обратном порядке строк (issue #91).
 
 ```powershell
-$b = "https://github.com/ppogrebnoj/chunk-cutter-ppl-de/releases/latest/download"
-curl.exe -fsSL --retry 4 --retry-all-errors -o bootstrap.ps1 "$b/bootstrap.ps1"
-curl.exe -fsSL --retry 4 --retry-all-errors -o bootstrap.ps1.sha256 "$b/bootstrap.ps1.sha256"
-if ($LASTEXITCODE) { throw 'download failed' }
-if ((Get-FileHash .\bootstrap.ps1 -Algorithm SHA256).Hash.ToLowerInvariant() -ne ((Get-Content .\bootstrap.ps1.sha256 -Raw).Trim() -split '\s+')[0].ToLowerInvariant()) { throw 'SHA256 mismatch' } else { 'SHA256 OK - можно запускать' }
+$b = "https://github.com/ppogrebnoj/chunk-cutter-ppl-de/releases/latest/download"; curl.exe -fsSL --retry 4 --retry-all-errors -o bootstrap.ps1 "$b/bootstrap.ps1"; curl.exe -fsSL --retry 4 --retry-all-errors -o bootstrap.ps1.sha256 "$b/bootstrap.ps1.sha256"; if ($LASTEXITCODE) { throw 'download failed' }; if ((Get-FileHash .\bootstrap.ps1 -Algorithm SHA256).Hash.ToLowerInvariant() -ne ((Get-Content .\bootstrap.ps1.sha256 -Raw).Trim() -split '\s+')[0].ToLowerInvariant()) { throw 'SHA256 mismatch' } else { 'SHA256 OK - можно запускать' }
 ```
 
 ### 2. Запустить
@@ -38,7 +35,7 @@ powershell -NoP -Exec Bypass -File .\bootstrap.ps1 -Yes -ProjectDir "D:\chunk-cu
 ```
 
 По умолчанию проект ставится в `%USERPROFILE%\chunk-cutter-ppl-de`. В консоли видны
-шаги `n/11`, имя и объём загрузки, ETA. Всё остальное — `installer/INSTALL.md`.
+шаги `n/12`, имя и объём загрузки, ETA. Всё остальное — `installer/INSTALL.md`.
 
 ### 3. Что делать после установки
 
