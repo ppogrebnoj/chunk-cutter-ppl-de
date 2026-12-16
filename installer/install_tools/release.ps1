@@ -92,12 +92,10 @@ SHA256 chunk-cutter-ppl-de-source.zip: __ZSUM__
 
 ### 1. Скачать и проверить — установка не запускается
 
+Одна строка намеренно: консоль Windows PowerShell 5.1 вставляет многострочные блоки в обратном порядке строк.
+
 ```powershell
-$b = "https://github.com/ppogrebnoj/chunk-cutter-ppl-de/releases/latest/download"
-curl.exe -fsSL --retry 4 --retry-all-errors -o bootstrap.ps1 "$b/bootstrap.ps1"
-curl.exe -fsSL --retry 4 --retry-all-errors -o bootstrap.ps1.sha256 "$b/bootstrap.ps1.sha256"
-if ($LASTEXITCODE) { throw 'download failed' }
-if ((Get-FileHash .\bootstrap.ps1 -Algorithm SHA256).Hash.ToLowerInvariant() -ne ((Get-Content .\bootstrap.ps1.sha256 -Raw).Trim() -split '\s+')[0].ToLowerInvariant()) { throw 'SHA256 mismatch' } else { 'SHA256 OK' }
+$b = "https://github.com/ppogrebnoj/chunk-cutter-ppl-de/releases/latest/download"; curl.exe -fsSL --retry 4 --retry-all-errors -o bootstrap.ps1 "$b/bootstrap.ps1"; curl.exe -fsSL --retry 4 --retry-all-errors -o bootstrap.ps1.sha256 "$b/bootstrap.ps1.sha256"; if ($LASTEXITCODE) { throw 'download failed' }; if ((Get-FileHash .\bootstrap.ps1 -Algorithm SHA256).Hash.ToLowerInvariant() -ne ((Get-Content .\bootstrap.ps1.sha256 -Raw).Trim() -split '\s+')[0].ToLowerInvariant()) { throw 'SHA256 mismatch' } else { 'SHA256 OK' }
 ```
 
 ### 2. Вставить одну строку, при желании поправить путь и нажать Enter
@@ -110,7 +108,7 @@ powershell -NoP -Exec Bypass -File .\bootstrap.ps1 -Yes
 
 Коды выхода (docs/flags.json): __CODES__.
 Агент: -Json, -ProgressJson, install-report.json, progress.ndjson.
-Без -Json видны `[доставка n/8]`, `[n/11]`, объём загрузки, ETA и пульс долгих шагов.
+Без -Json видны `[доставка n/8]`, `[n/12]`, объём загрузки, ETA и пульс долгих шагов.
 '@
 $body = $template.Replace('__VERSION__', $version).Replace('__TAG__', $Tag).
     Replace('__SUM__', $sum).Replace('__ZSUM__', $zsum).Replace('__CODES__', $codes)

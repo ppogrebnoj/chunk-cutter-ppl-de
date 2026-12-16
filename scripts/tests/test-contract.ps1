@@ -6,7 +6,9 @@
 
     Проверяет: неизвестный параметр = код 4, -Check только чтение, capabilities = docs/flags.json,
     поля отчёта, NDJSON в файле, Resume SKIP,
-    нормализацию архитектуры. Код выхода 0 = все тесты зелёные.
+    нормализацию архитектуры, standalone-доставку в TEMP (issue #92),
+    шаг node: SKIP/BLOCK без -Yes/BLOCK без админа (issue #90).
+    Код выхода 0 = все тесты зелёные.
 #>
 $ErrorActionPreference = 'Continue'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
@@ -233,6 +235,11 @@ $runnerArgs = @(
   '-ProjectDir', (Join-Path $stand 'project')
 )
 
+# Standalone-доставка идёт в %TEMP%\chunk-cutter-ppl-de-bootstrap (issue #92):
+# чистим кэш, чтобы доставка реально состоялась и отказ был симулирован.
+$bootWork = Join-Path $env:TEMP 'chunk-cutter-ppl-de-bootstrap'
+if (Test-Path -LiteralPath $bootWork) { Remove-Item -LiteralPath $bootWork -Recurse -Force }
+
 $r14 = Invoke-Ki $runner ($runnerArgs + @('-FailRegistry'))
 $d14 = if ($r14.json -and $r14.json.failures) { "$($r14.json.failures[0].detail)" } else { '' }
 $retry14 = if ($r14.json -and $r14.json.failures) { $r14.json.failures[0].retryable } else { $null }
@@ -240,6 +247,7 @@ Check-Ok ($r14.rc -eq 5 -and $r14.json.code -eq 5 -and $d14 -match 'docs.flags\.
           $d14 -match 'simulated failure' -and $retry14 -eq $true) `
   'flags.json delivery failure => 5/DELIVERY with file name' ("rc=$($r14.rc) detail=$d14 retryable=$retry14")
 
+if (Test-Path -LiteralPath $bootWork) { Remove-Item -LiteralPath $bootWork -Recurse -Force }
 $r15 = Invoke-Ki $runner ($runnerArgs + @('-FailSource', '-Human'))
 $out15 = ($r15.lines -join "`n")
 Check-Ok ($r15.rc -eq 5 -and
@@ -247,6 +255,34 @@ Check-Ok ($r15.rc -eq 5 -and
           $out15 -match '\[[^]]+ 4/8\] download chunk-cutter-ppl-de-source\.zip' -and
           $out15 -match 'simulated failure for source\.zip') `
   'human progress shows delivery step n/8, target dir and curl reason' ("rc=$($r15.rc) out=" + ($out15 -replace "`n", ' | '))
+
+# 15b. Регрессия issue #92: рядом с bootstrap в рабочей папке не остаётся docs\installer\,
+# парсер и реестр доставлены во временный каталог.
+$leftovers = @(Get-ChildItem -LiteralPath $stand -Directory -Force | Where-Object { @('docs','installer') -contains $_.Name })
+Check-Ok ($leftovers.Count -eq 0 -and (Test-Path -LiteralPath (Join-Path $bootWork 'installer\lib\flags.ps1')) -and
+          (Test-Path -LiteralPath (Join-Path $bootWork 'docs\flags.json'))) `
+  'standalone delivery goes to TEMP, working folder clean (#92)' ("leftovers=" + (($leftovers | ForEach-Object { $_.Name }) -join ','))
+
+# 16. Шаг node (issue #90): SKIP при наличии Node; без -Yes -> BLOCK rc=2;
+# MSI для всех пользователей без админа -> BLOCK rc=2. Find-NodePath/Test-IsAdmin
+# подменяются, чтобы тест не зависел от машины (на CI windows-latest Node предустановлен).
+. (Join-Path $root 'installer\lib\steps\node.ps1')
+$nodeCtx = [pscustomobject]@{ Root = $root; ArtifactDir = $art; Yes = $false; Force = $false; Retries = 1 }
+function Find-NodePath { 'C:\fake\node.exe' }
+$rn = Invoke-Step_node $nodeCtx
+Check-Ok ($rn.status -eq 'SKIP' -and "$($rn.detail)" -match 'node\.exe') 'node present => SKIP' ("status=$($rn.status) detail=$($rn.detail)")
+function Find-NodePath { '' }
+$rn = Invoke-Step_node $nodeCtx
+Check-Ok ($rn.status -eq 'BLOCK' -and $rn.rc -eq 2 -and "$($rn.next_cmd)" -match '\-Steps\s+node') 'node missing without -Yes => BLOCK rc=2 next_cmd' ("status=$($rn.status) rc=$($rn.rc)")
+function Test-IsAdmin { $false }
+$nodeCtxYes = [pscustomobject]@{ Root = $root; ArtifactDir = $art; Yes = $true; Force = $false; Retries = 1 }
+$rn = Invoke-Step_node $nodeCtxYes
+Check-Ok ($rn.status -eq 'BLOCK' -and $rn.rc -eq 2 -and "$($rn.detail)" -match 'administrator') 'node MSI without admin => BLOCK rc=2' ("status=$($rn.status) detail=$($rn.detail)")
+$nodeText = [IO.File]::ReadAllText((Join-Path $root 'installer\lib\steps\node.ps1'))
+$nodeSrcOk = $nodeText.Contains('msiexec.exe') -and $nodeText.Contains('/qn') -and $nodeText.Contains('SHASUMS256.txt') -and $nodeText.Contains('-Sha256 $want') -and $nodeText.Contains('3010')
+Check-Ok $nodeSrcOk 'node step source: MSI /qn + SHA256 from SHASUMS256 + rc 3010' ("source_contract=$nodeSrcOk")
+$regSteps = @((Get-Content -LiteralPath (Join-Path $root 'docs\flags.json') -Raw -Encoding UTF8 | ConvertFrom-Json).steps)
+Check-Ok ($regSteps -contains 'node') 'registry steps contain node' ($regSteps -join ',')
 
 Write-Host "`nитого: $total проверок, ошибок $($failures.Count)" $(if ($failures.Count) { 'Red' } else { 'Green' })
 if ($failures.Count) { exit 1 }

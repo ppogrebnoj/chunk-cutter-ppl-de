@@ -74,14 +74,12 @@ Install-PackageProvider -Name NuGet -Force | Out-Null; Install-Module -Name Micr
 `bootstrap.ps1.sha256`, который лежит **в том же релизе рядом с установщиком**; в README
 значение хеша не публикуется. `-Json` намеренно не используется.
 
-**Шаг 1 — скачать и сверить, установка не запускается:**
+**Шаг 1 — скачать и сверить, установка не запускается** (одна строка намеренно:
+консоль Windows PowerShell 5.1 вставляет многострочные блоки в обратном порядке строк,
+issue #91):
 
 ```powershell
-$b = "https://github.com/ppogrebnoj/chunk-cutter-ppl-de/releases/latest/download"
-curl.exe -fsSL --retry 4 --retry-all-errors -o bootstrap.ps1 "$b/bootstrap.ps1"
-curl.exe -fsSL --retry 4 --retry-all-errors -o bootstrap.ps1.sha256 "$b/bootstrap.ps1.sha256"
-if ($LASTEXITCODE) { throw 'download failed' }
-if ((Get-FileHash .\bootstrap.ps1 -Algorithm SHA256).Hash.ToLowerInvariant() -ne ((Get-Content .\bootstrap.ps1.sha256 -Raw).Trim() -split '\s+')[0].ToLowerInvariant()) { throw 'SHA256 mismatch' } else { 'SHA256 OK' }
+$b = "https://github.com/ppogrebnoj/chunk-cutter-ppl-de/releases/latest/download"; curl.exe -fsSL --retry 4 --retry-all-errors -o bootstrap.ps1 "$b/bootstrap.ps1"; curl.exe -fsSL --retry 4 --retry-all-errors -o bootstrap.ps1.sha256 "$b/bootstrap.ps1.sha256"; if ($LASTEXITCODE) { throw 'download failed' }; if ((Get-FileHash .\bootstrap.ps1 -Algorithm SHA256).Hash.ToLowerInvariant() -ne ((Get-Content .\bootstrap.ps1.sha256 -Raw).Trim() -split '\s+')[0].ToLowerInvariant()) { throw 'SHA256 mismatch' } else { 'SHA256 OK' }
 ```
 
 **Шаг 2 — вставить одну строку, поправить путь при нужде и нажать Enter:**
@@ -101,7 +99,7 @@ powershell -NoP -Exec Bypass -File .\bootstrap.ps1 -Yes -ProjectDir "D:\chunk-cu
 считается от текущего каталога. `-ProjectDir` — bootstrap-only: оркестратор определяет
 `Root` по своему расположению внутри этого каталога.
 
-Без `-Json` доставка показывает `[доставка n/8]`, установщик — свои `[n/11]`; это разные
+Без `-Json` доставка показывает `[доставка n/8]`, установщик — свои `[n/12]`; это разные
 счётчики. Видны имя шага, объём загрузки, ETA/curl-прогресс и живой пульс долгих шагов.
 `-Json` оставляет stdout машинным (для агентов/CI).
 
@@ -109,8 +107,9 @@ powershell -NoP -Exec Bypass -File .\bootstrap.ps1 -Yes -ProjectDir "D:\chunk-cu
 
 1. проверяет `AMD64` и 64-битный PowerShell (иначе код `4`, загрузки не начинаются);
 2. standalone-ветка (нет локального `installer\`) берёт `installer\lib\flags.ps1` **и** `docs\flags.json`
-   из **своего тега** релиза, а не из `master`, с `--retry-all-errors`; отказ любой загрузки —
-   `5/DELIVERY` с именем файла и причиной curl, повтор — той же командой;
+   из **своего тега** релиза, а не из `master`, с `--retry-all-errors`, и кладёт их во временный
+   каталог `%TEMP%\chunk-cutter-ppl-de-bootstrap` — рабочая папка пользователя остаётся чистой
+   (issue #92); отказ любой загрузки — `5/DELIVERY` с именем файла и причиной curl, повтор — той же командой;
 3. скачивает `chunk-cutter-ppl-de-source.zip` из `releases/latest/download`, проверяет `SHA256`
    и распаковывает каталог с `installer\install.ps1` (`-Path` с `*`; `-LiteralPath` тут не работает);
 4. winget опционален: нет App Installer → шаг даёт `SKIP`, а не `FAIL rc=3`;
@@ -144,6 +143,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Yes
 | winget (App Installer) | опционально; установщик не требует | нет → `SKIP`, прямых загрузок достаточно |
 | Python | официальный `python-3.15.2-amd64.exe` | 3.15.2 x64, per-user: реестр `PythonCore\3.15`, `py launcher`, `PATH`, «Установка и удаление программ» |
 | Git | winget `Git.Git` или git-scm.com | последний стабильный |
+| Node.js | официальный MSI `node-v26.15.0-x64.msi` (nodejs.org), SHA256 из `SHASUMS256.txt` | 26.15.0 LTS x64, **для всех пользователей** (`msiexec /qn`, нужны права администратора; без них шаг даёт `2/BLOCK`). Нужен агенту Pi; MCP-сервер и скрипты правила работают без него. Node уже есть → `SKIP` |
 | Пакеты | PyPI, `installer/requirements.lock` | `--only-binary=:all:`, компилятор не нужен; `pip check` + сверка версий через `importlib.metadata` |
 | Модели Stanza | StanfordNLP / Hugging Face | `tokenize,mwt,pos,lemma,depparse` (5 процессоров, 8 каталогов в `de`), ≈315 МБ, **без `de/default.zip`**; каталог `<root>\.stanza\models`, переопределяется `STANZA_RESOURCES_DIR`; `-Models` добавляет `ner`/`sentiment`/`all` |
 | MCP-клиент | клиент человека | запись в конфиг (`mcp.json` и аналоги) выполняет человек; установщик его не трогает |
@@ -203,12 +203,12 @@ python -m pip install --dry-run --only-binary=:all: -r installer/requirements.lo
 ### Долгие шаги и прогресс
 
 `deps` (pip install torch/stanza, ~800 МБ) и `models` (315 МБ) идут минутами. Перед каждым
-шагом печатается `[n/11] <step> · start`, во время долгих шагов раз в ~0.5–1 с обновляется
+шагом печатается `[n/12] <step> · start`, во время долгих шагов раз в ~0.5–1 с обновляется
 пульс (спиннер `|/-\`); шаг считается живым, пока строка обновляется.
 
 Прогресс виден двумя способами:
 
-- без `-Json` — обновляющаяся строка в консоли (`[7/11] deps · pip install · / · ETA …`);
+- без `-Json` — обновляющаяся строка в консоли (`[8/12] deps · pip install · / · ETA …`);
 - `-ProgressJson` (без `-Json`) — NDJSON-события в stdout, по одному на тик, с `AutoFlush`,
   то есть в реальном времени, а не в конце. `-Json -ProgressJson` вместе запрещены (код `4`).
 

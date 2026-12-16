@@ -27,7 +27,7 @@ $CurlRetry = @('--retry', '4', '--retry-all-errors', '--retry-delay', '2',
                '--connect-timeout', '20', '-4', '--http1.1')
 $AppDir = Join-Path $env:USERPROFILE 'chunk-cutter-ppl-de'
 $Work = Join-Path $env:TEMP 'chunk-cutter-ppl-de-bootstrap'
-# Доставка — отдельный счётчик: установщик потом печатает свои [n/11].
+# Доставка — отдельный счётчик: установщик потом печатает свои [n/12].
 $TotalProgressSteps = 8
 # JSON-режим может понадобиться до парсинга: доставка флагов тоже обязана
 # возвращать машинный 5/DELIVERY, а не человеческий текст.
@@ -83,6 +83,10 @@ $flagsLib = Join-Path $PSScriptRoot 'installer\lib\flags.ps1'
 $regPath = Join-Path $PSScriptRoot 'docs\flags.json'
 if (-not (Test-Path -LiteralPath $flagsLib) -or -not (Test-Path -LiteralPath $regPath)) {
     # Standalone one-liner: оба файла нужны одновременно — парсер без реестра бесполезен.
+    # Доставляем во временный каталог, а не рядом с bootstrap: иначе в рабочей папке
+    # пользователя остаются docs\ и installer\ (issue #92).
+    $flagsLib = Join-Path $Work 'installer\lib\flags.ps1'
+    $regPath = Join-Path $Work 'docs\flags.json'
     $raw = "https://raw.githubusercontent.com/$Repo/$ReleaseTag"
     $deliverables = @(
         [pscustomobject]@{ Name = 'installer\lib\flags.ps1'; Url = "$raw/installer/lib/flags.ps1"; Path = $flagsLib; Step = 1 },
