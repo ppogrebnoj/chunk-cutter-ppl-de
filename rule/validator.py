@@ -140,6 +140,9 @@ class Sent:
 
 def parse(text, pipeline=None):
     doc = (pipeline or nlp())(text)
+    if len(doc.sentences) != 1:
+        # check() судит одно предложение; без этого "S1. S2." молча судилось бы по S1
+        raise ValueError(f"ожидается ровно одно предложение, Stanza дала {len(doc.sentences)}")
     return Sent(text, doc.sentences[0])
 
 
@@ -229,7 +232,11 @@ def blocks_to_bounds(s, blocks):
 def check(text, blocks, cfg=None, pipeline=None):
     cfg = cfg or load_cfg()
     bans = cfg["bans"]
-    s = parse(text, pipeline)
+    try:
+        s = parse(text, pipeline)
+    except ValueError as exc:          # текст — не одно предложение
+        return {"verdict": "invalid_input", "reason": str(exc),
+                "errors": [], "warnings": [], "info": []}
     bounds = blocks_to_bounds(s, blocks)
     if bounds is None:
         return {"verdict": "invalid_input",
@@ -398,6 +405,8 @@ def main():
     else:
         print(f"{rep['verdict']}: блоков {rep.get('n_blocks')}, длина {rep.get('lens')}, "
               f"цена штрафов {rep.get('cost')}")
+        if rep.get("reason"):
+            print(f"  причина: {rep['reason']}")
         for e in rep["errors"]:
             print(f"  ОШИБКА [{e['code']}] {e['message']} → {e['suggestion']}")
         for w in rep["warnings"]:

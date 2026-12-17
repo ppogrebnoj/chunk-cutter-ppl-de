@@ -304,7 +304,11 @@ def main():
     if not a.text:
         ap.print_help()
         return 2
-    blocks = segment(a.text, cfg, do_normalize=not a.no_normalize)
+    try:
+        blocks = segment(a.text, cfg, do_normalize=not a.no_normalize)
+    except ValueError as exc:          # --text — одно предложение; страница — через --file
+        print(f"ошибка: {exc}; для текста из нескольких предложений используйте --file", file=sys.stderr)
+        return 2
     if a.json:
         print(json.dumps({"sentence": a.text, "blocks": blocks}, ensure_ascii=False, indent=1))
     else:
