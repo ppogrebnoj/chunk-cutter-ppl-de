@@ -33,14 +33,31 @@ SENT = "Ich habe bei der Firma gearbeitet."
 BLOCKS = ["Ich habe", "bei der Firma gearbeitet."]
 
 
+def _snippet(description: str) -> str:
+    """Первая фраза описания — её клиент (Pi) показывает в каталоге инструментов (<= 100)."""
+    text = " ".join((description or "").split())
+    cut = next((i for i, ch in enumerate(text) if ch in ".!?"), -1)
+    return text[:cut + 1] if cut > 0 else text
+
+
 async def _checks(s, report: dict, bad: list[str]) -> None:
-    """Те же шаги, что делает клиент: handshake, список инструментов, четыре вызова."""
+    """Те же шаги, что делает клиент: handshake, список инструментов, вызовы."""
     info = await s.initialize()
-    names = sorted(t.name for t in (await s.list_tools()).tools)
+    tools = (await s.list_tools()).tools
+    names = sorted(t.name for t in tools)
     report["server"] = f"{info.serverInfo.name} {info.serverInfo.version}"
     report["tools"] = names
     if not NEED.issubset(names):
         bad.append("нет инструментов: " + ", ".join(sorted(NEED - set(names))))
+
+    # Агент видит только MCP-сервер: описание каждого инструмента — его единственная инструкция
+    report["descriptions"] = {t.name: len(t.description or "") for t in tools}
+    for t in tools:
+        first = _snippet(t.description or "")
+        if not first.strip():
+            bad.append(f"{t.name}: пустое описание — агенту неоткуда узнать, что делает инструмент")
+        elif len(first) > 100:
+            bad.append(f"{t.name}: первая фраза описания длиннее 100 символов — Pi обрежет её в каталоге")
 
     d = json.loads((await s.call_tool("pipeline_info", {})).content[0].text)
     report["pipeline"] = {k: d.get(k) for k in ("rule_registered", "offline", "model_dir")}
@@ -70,6 +87,18 @@ async def _checks(s, report: dict, bad: list[str]) -> None:
         bad.append("check_segmentation: эталонная разметка не compliant — "
                    + json.dumps(v, ensure_ascii=False))
 
+    # Агент без проекта узнаёт правило и коды только отсюда: summary (правило словами)
+    # и codes (легенда кодов ответа судьи) обязательны в паспорте правила.
+    ri = json.loads((await s.call_tool("rule_info", {})).content[0].text)
+    codes = ri.get("codes") or {}
+    report["rule_info"] = {"summary": bool(ri.get("summary")),
+                           "codes": sorted(k for k, v in codes.items() if v)}
+    if not (isinstance(ri.get("summary"), str) and ri["summary"].strip()):
+        bad.append("rule_info: нет summary — агенту неоткуда узнать правило словами")
+    for bucket in ("violations", "warnings", "penalties"):
+        if not codes.get(bucket):
+            bad.append(f"rule_info: в codes нет раздела {bucket} — коды ответа судьи не объяснены")
+
 
 def _env() -> dict:
     env = dict(os.environ)
@@ -85,8 +114,8 @@ def _probe() -> dict:
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
 
-    report: dict = {"server": None, "tools": [], "pipeline": {}, "gate_passed": None,
-                    "blocks": None, "judge": None}
+    report: dict = {"server": None, "tools": [], "descriptions": {}, "pipeline": {},
+                    "gate_passed": None, "blocks": None, "judge": None, "rule_info": {}}
     bad: list[str] = []
     params = StdioServerParameters(command=sys.executable, args=[str(SERVER)], env=_env())
 
@@ -140,6 +169,8 @@ def main() -> int:
               f"torch: {p.get('torch')} · обновления: {p.get('updates')}")
         print(f"гейт правила: {report['gate_passed']} · судья: {report['judge']} · "
               f"блоков в пробе: {report['blocks']} · {report.get('block_texts')}")
+        print(f"описания инструментов: {report.get('descriptions')} · "
+              f"rule_info: {report.get('rule_info')}")
         for b in report["problems"]:
             print("ПЛОХО:", b)
         print("ИТОГ:", "MCP живой" if report["ok"] else "MCP нездоров")
