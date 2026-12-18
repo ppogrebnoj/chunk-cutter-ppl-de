@@ -4,6 +4,10 @@
 Сервер проверяется так же, как его увидит клиент (initialize → tools/list → вызовы), но
 не нужен запущенный клиент и его перезапуск. Полезно на новой машине и в CI.
 
+Контракт поверхности: у агента ровно два инструмента — segment_german (нарезает текст на
+блоки) и pipeline_info (статус: работает ли инструмент). Всё остальное — артефакты
+разработки в CLI/CI и агенту не показывается.
+
 Запуск из корня проекта:
     python scripts\\run_checks.py --check mcp_probe
     python scripts\\run_checks.py --check mcp_probe --json
@@ -22,82 +26,60 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]   # installer/lib/checks -> корень проекта
 SERVER = ROOT / "MCP-chunk-cutter-ppl-de" / "server.py"
 LOG = ROOT / "MCP-chunk-cutter-ppl-de" / "server.log"
-# Таймаут на ОДИН вызов инструмента. pipeline_info поднимает пайплайн Stanza (torch + stanza +
+# Таймаут на ОДИН вызов инструмента. Первый вызов поднимает пайплайн Stanza (torch + stanza +
 # HF-кэш), и на сетевой/VMware-шаре это 65–135 с вместо ~6 с на локальном диске (installer/INSTALL.md §4).
-# Дефолт MCP-клиента для such вызова — секунды, поэтому проба падала с ExceptionGroup именно на
-# pipeline_info: «сервер не ответил», хотя сервер был жив (замер 20.11: шаг стартовал, но не уложился).
+# Дефолт MCP-клиента для такого вызова — секунды, поэтому проба падала с ExceptionGroup именно на
+# первом вызове: «сервер не ответил», хотя сервер был жив (замер 20.11: шаг стартовал, но не уложился).
 READ_TIMEOUT_S = float(os.environ.get("MCP_PROBE_TIMEOUT", "300"))
-NEED = {"parse_german", "pipeline_info", "segment_german", "check_segmentation",
-        "rule_self_test", "rule_info"}
+NEED = {"segment_german", "pipeline_info"}
 SENT = "Ich habe bei der Firma gearbeitet."
 BLOCKS = ["Ich habe", "bei der Firma gearbeitet."]
 
 
 def _snippet(description: str) -> str:
-    """Первая фраза описания — её клиент (Pi) показывает в каталоге инструментов (<= 100)."""
+    """Первая фраза описания — короткий сниппет для каталога инструментов (<= 100)."""
     text = " ".join((description or "").split())
     cut = next((i for i, ch in enumerate(text) if ch in ".!?"), -1)
     return text[:cut + 1] if cut > 0 else text
 
 
 async def _checks(s, report: dict, bad: list[str]) -> None:
-    """Те же шаги, что делает клиент: handshake, список инструментов, вызовы."""
+    """Те же шаги, что делает клиент: handshake, список инструментов, два вызова."""
     info = await s.initialize()
     tools = (await s.list_tools()).tools
     names = sorted(t.name for t in tools)
     report["server"] = f"{info.serverInfo.name} {info.serverInfo.version}"
     report["tools"] = names
-    if not NEED.issubset(names):
-        bad.append("нет инструментов: " + ", ".join(sorted(NEED - set(names))))
+    if set(names) != NEED:
+        bad.append("набор инструментов не совпадает с контрактом: нужно "
+                   + ", ".join(sorted(NEED)) + "; есть " + ", ".join(names))
 
-    # Агент видит только MCP-сервер: описание каждого инструмента — его единственная инструкция
+    # Агент видит только MCP-сервер: описание — его единственная инструкция к инструменту
     report["descriptions"] = {t.name: len(t.description or "") for t in tools}
     for t in tools:
         first = _snippet(t.description or "")
         if not first.strip():
             bad.append(f"{t.name}: пустое описание — агенту неоткуда узнать, что делает инструмент")
         elif len(first) > 100:
-            bad.append(f"{t.name}: первая фраза описания длиннее 100 символов — Pi обрежет её в каталоге")
+            bad.append(f"{t.name}: первая фраза описания длиннее 100 символов — "
+                       "в каталоге инструментов она обрежется")
 
     d = json.loads((await s.call_tool("pipeline_info", {})).content[0].text)
-    report["pipeline"] = {k: d.get(k) for k in ("rule_registered", "offline", "model_dir")}
-    report["pipeline"]["torch"] = d.get("versions", {}).get("torch")
-    report["pipeline"]["updates"] = d.get("updates", {}).get("available")
-    if not d.get("rule_registered"):
-        bad.append("правило не подключено: проверь RULE_ROOT в конфиге клиента (installer/INSTALL.md §5)")
-    if not d.get("offline"):
-        bad.append("pipeline не офлайн: модель берётся не из локального кэша")
-
-    g = json.loads((await s.call_tool("rule_self_test", {})).content[0].text)
-    report["gate_passed"] = g.get("gate_passed")
-    if not g.get("gate_passed"):
-        bad.append("rule_self_test: гейт правила не пройден")
+    report["pipeline"] = {k: d.get(k) for k in ("ok", "offline", "notes")}
+    if not d.get("ok"):
+        bad.append("pipeline_info: инструмент не готов — "
+                   + json.dumps(d.get("notes"), ensure_ascii=False))
+    if d.get("offline") is not True:
+        bad.append("pipeline_info: offline != true")
 
     seg = json.loads((await s.call_tool("segment_german", {"text": SENT})).content[0].text)
-    report["blocks"] = seg.get("blocks_total")
-    report["block_texts"] = (seg.get("sentences") or [{}])[0].get("blocks")
-    if seg.get("blocks_total") != 2:
-        bad.append(f"segment_german: ожидаем 2 блока, получено {seg.get('blocks_total')}")
-
-    items = json.dumps([{"sentence": SENT, "blocks": BLOCKS}], ensure_ascii=False)
-    cs = json.loads((await s.call_tool("check_segmentation", {"items": items})).content[0].text)
-    report["judge"] = cs.get("all_compliant")
-    if not cs.get("all_compliant"):
-        v = (cs.get("results") or [{}])[0].get("violations")
-        bad.append("check_segmentation: эталонная разметка не compliant — "
-                   + json.dumps(v, ensure_ascii=False))
-
-    # Агент без проекта узнаёт правило и коды только отсюда: summary (правило словами)
-    # и codes (легенда кодов ответа судьи) обязательны в паспорте правила.
-    ri = json.loads((await s.call_tool("rule_info", {})).content[0].text)
-    codes = ri.get("codes") or {}
-    report["rule_info"] = {"summary": bool(ri.get("summary")),
-                           "codes": sorted(k for k, v in codes.items() if v)}
-    if not (isinstance(ri.get("summary"), str) and ri["summary"].strip()):
-        bad.append("rule_info: нет summary — агенту неоткуда узнать правило словами")
-    for bucket in ("violations", "warnings", "penalties"):
-        if not codes.get(bucket):
-            bad.append(f"rule_info: в codes нет раздела {bucket} — коды ответа судьи не объяснены")
+    sent0 = (seg.get("sentences") or [{}])[0]
+    report["blocks"] = sent0.get("blocks")
+    report["normalized"] = seg.get("normalized")
+    if report["blocks"] != BLOCKS:
+        bad.append(f"segment_german: ожидались блоки {BLOCKS}, получено {report['blocks']}")
+    if not isinstance(report["normalized"], list):
+        bad.append("segment_german: нет списка normalized")
 
 
 def _env() -> dict:
@@ -115,7 +97,7 @@ def _probe() -> dict:
     from mcp.client.stdio import stdio_client
 
     report: dict = {"server": None, "tools": [], "descriptions": {}, "pipeline": {},
-                    "gate_passed": None, "blocks": None, "judge": None, "rule_info": {}}
+                    "blocks": None, "normalized": None}
     bad: list[str] = []
     params = StdioServerParameters(command=sys.executable, args=[str(SERVER)], env=_env())
 
@@ -165,12 +147,9 @@ def main() -> int:
         print("сервер :", report["server"])
         print("инструменты:", ", ".join(report["tools"]))
         p = report["pipeline"]
-        print(f"правило: {p.get('rule_registered')} · офлайн: {p.get('offline')} · "
-              f"torch: {p.get('torch')} · обновления: {p.get('updates')}")
-        print(f"гейт правила: {report['gate_passed']} · судья: {report['judge']} · "
-              f"блоков в пробе: {report['blocks']} · {report.get('block_texts')}")
-        print(f"описания инструментов: {report.get('descriptions')} · "
-              f"rule_info: {report.get('rule_info')}")
+        print(f"инструмент: ok={p.get('ok')} · офлайн: {p.get('offline')} · notes: {p.get('notes')}")
+        print(f"блоки в пробе: {report['blocks']} · normalized: {report.get('normalized')}")
+        print(f"описания инструментов: {report.get('descriptions')}")
         for b in report["problems"]:
             print("ПЛОХО:", b)
         print("ИТОГ:", "MCP живой" if report["ok"] else "MCP нездоров")
