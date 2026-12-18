@@ -294,9 +294,9 @@ powershell -File installer\install_tools\offline_kit.ps1 -Action unpack -Archive
 Установщик создаёт `mcp-snippet.json` (UTF-8 без BOM, кириллица в `\uXXXX`, абсолютные
 пути) с записью `chunk-cutter-ppl-de` и `env: { PYTHONUTF8: "1", STANZA_RESOURCES_DIR: <путь> }`.
 `RULE_ROOT` сервер определяет сам. Конфиг MCP-клиента установщик не пишет: человек
-добавляет запись из сниппета и перезапускает клиент. Если сервер не видит правило, он
-пишет в журнал причину и фактический `RULE_ROOT`, а каждый ответ инструмента содержит
-поле `rule_status`.
+добавляет запись из сниппета и перезапускает клиент. Если сервер не видит правило,
+он пишет в журнал причину и фактический `RULE_ROOT`, а `pipeline_info()` возвращает `ok: false`
+и причину в `notes`.
 
 Запуск скриптов — через `.venv\Scripts\python.exe`: дефолтный каталог моделей подставляет
 `_paths.py`, а `STANZA_RESOURCES_DIR` для сервера задаёт MCP-сниппет. Отдельных шимов нет.
@@ -308,9 +308,10 @@ powershell -File installer\install_tools\offline_kit.ps1 -Action unpack -Archive
 .\.venv\Scripts\python.exe scripts\run_checks.py --check mcp_probe --json
 ```
 
-Список инструментов сервера: `parse_german`, `segment_german`, `check_segmentation`,
-`rule_self_test`, `rule_info`, `pipeline_info`. `server_check` разбирает и декораторы, и
-динамическую регистрацию в `main()`, поэтому видит все шесть.
+Список инструментов сервера: `segment_german` (нарезка текста на блоки) и `pipeline_info`
+(статус: `{ok, offline, notes}`). Остальное (валидатор, регресс, паспорт правила) — артефакты
+разработки в CLI/CI. `server_check` разбирает и декораторы, и динамическую регистрацию
+в `main()`, поэтому видит оба инструмента.
 
 Приёмка:
 
@@ -386,7 +387,7 @@ python -m unittest discover -s scripts/tests -p 'test_pins*.py'
 powershell -NoProfile -File scripts\tests\test-contract.ps1
 ```
 
-`installer/deps-snapshot.json` — ручной снимок для MCP-сервера, его обновляет разработчик
-командой `python installer/install_tools/pins.py --write installer/deps-snapshot.json` вместе
-с решением об апдейте. В `pipeline_info().updates` сервер показывает `as_of` и поле
-`stale: true`, если снимок старше 14 дней.
+`installer/deps-snapshot.json` — ручной снимок версий (факты для решения об апдейте), его
+обновляет разработчик командой
+`python installer/install_tools/pins.py --write installer/deps-snapshot.json` вместе
+с решением об апдейте; MCP-сервер его больше не читает.

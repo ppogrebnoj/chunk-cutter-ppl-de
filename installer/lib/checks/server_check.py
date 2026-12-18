@@ -18,8 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]   # installer/lib/checks -> корень проекта
 SERVER = ROOT / "MCP-chunk-cutter-ppl-de" / "server.py"
-NEED = {"parse_german", "pipeline_info", "segment_german", "check_segmentation",
-        "rule_self_test", "rule_info"}
+NEED = {"segment_german", "pipeline_info"}
 LOG = ROOT / "MCP-chunk-cutter-ppl-de" / "server.log"
 
 
