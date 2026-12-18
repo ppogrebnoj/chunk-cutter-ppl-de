@@ -5,7 +5,7 @@
 не нужен запущенный клиент и его перезапуск. Полезно на новой машине и в CI.
 
 Контракт поверхности: у агента ровно два инструмента — segment_german (нарезает текст на
-блоки) и pipeline_info (статус: работает ли инструмент). Всё остальное — артефакты
+блоки) и health_check (статус: работает ли инструмент). Всё остальное — артефакты
 разработки в CLI/CI и агенту не показывается.
 
 Запуск из корня проекта:
@@ -31,7 +31,7 @@ LOG = ROOT / "MCP-chunk-cutter-ppl-de" / "server.log"
 # Дефолт MCP-клиента для такого вызова — секунды, поэтому проба падала с ExceptionGroup именно на
 # первом вызове: «сервер не ответил», хотя сервер был жив (замер 20.11: шаг стартовал, но не уложился).
 READ_TIMEOUT_S = float(os.environ.get("MCP_PROBE_TIMEOUT", "300"))
-NEED = {"segment_german", "pipeline_info"}
+NEED = {"segment_german", "health_check"}
 SENT = "Ich habe bei der Firma gearbeitet."
 BLOCKS = ["Ich habe", "bei der Firma gearbeitet."]
 
@@ -64,20 +64,24 @@ async def _checks(s, report: dict, bad: list[str]) -> None:
             bad.append(f"{t.name}: первая фраза описания длиннее 100 символов — "
                        "в каталоге инструментов она обрежется")
 
-    d = json.loads((await s.call_tool("pipeline_info", {})).content[0].text)
-    report["pipeline"] = {k: d.get(k) for k in ("ok", "offline", "notes")}
+    d = json.loads((await s.call_tool("health_check", {})).content[0].text)
+    report["health"] = {k: d.get(k) for k in ("ok", "notes")}
+    if set(d) != {"ok", "notes"}:
+        bad.append(f"health_check: в ответе лишние/недостающие поля: {sorted(d)}")
     if not d.get("ok"):
-        bad.append("pipeline_info: инструмент не готов — "
+        bad.append("health_check: инструмент не готов — "
                    + json.dumps(d.get("notes"), ensure_ascii=False))
-    if d.get("offline") is not True:
-        bad.append("pipeline_info: offline != true")
 
     seg = json.loads((await s.call_tool("segment_german", {"text": SENT})).content[0].text)
+    if set(seg) != {"sentences", "normalized"}:
+        bad.append(f"segment_german: лишние/недостающие поля ответа: {sorted(seg)}")
     sent0 = (seg.get("sentences") or [{}])[0]
     report["blocks"] = sent0.get("blocks")
     report["normalized"] = seg.get("normalized")
     if report["blocks"] != BLOCKS:
         bad.append(f"segment_german: ожидались блоки {BLOCKS}, получено {report['blocks']}")
+    if set(sent0) != {"input_index", "text", "blocks", "word_counts"}:
+        bad.append(f"segment_german: поля предложения не по контракту: {sorted(sent0)}")
     if not isinstance(report["normalized"], list):
         bad.append("segment_german: нет списка normalized")
 
@@ -96,7 +100,7 @@ def _probe() -> dict:
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
 
-    report: dict = {"server": None, "tools": [], "descriptions": {}, "pipeline": {},
+    report: dict = {"server": None, "tools": [], "descriptions": {}, "health": {},
                     "blocks": None, "normalized": None}
     bad: list[str] = []
     params = StdioServerParameters(command=sys.executable, args=[str(SERVER)], env=_env())
@@ -146,8 +150,8 @@ def main() -> int:
     else:
         print("сервер :", report["server"])
         print("инструменты:", ", ".join(report["tools"]))
-        p = report["pipeline"]
-        print(f"инструмент: ok={p.get('ok')} · офлайн: {p.get('offline')} · notes: {p.get('notes')}")
+        p = report["health"]
+        print(f"health_check: ok={p.get('ok')} · notes: {p.get('notes')}")
         print(f"блоки в пробе: {report['blocks']} · normalized: {report.get('normalized')}")
         print(f"описания инструментов: {report.get('descriptions')}")
         for b in report["problems"]:

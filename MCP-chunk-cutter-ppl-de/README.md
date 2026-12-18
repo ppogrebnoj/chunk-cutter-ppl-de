@@ -6,7 +6,7 @@ MCP-сервер (stdio) для **нарезки немецкого текста
 `STANZA_RESOURCES_DIR`), `download_method=None` — сеть не используется.
 
 Агент в другом проекте видит только сервер (файлов проекта у него нет), поэтому поверхность
-минимальная: два инструмента — `segment_german` и `pipeline_info`.
+минимальная: два инструмента — `segment_german` и `health_check`.
 
 ## Запуск
 
@@ -43,15 +43,15 @@ python MCP-chunk-cutter-ppl-de\server.py
 
 | Инструмент | Назначение |
 |---|---|
-| `segment_german(text)` | **Нарезка на блоки по правилу V4.** `text` — строка (абзац/страница: предложения делятся сами) или список строк. Ответ: `sentences[]` (`item` — номер входного текста, `text` — предложение после чистки, `blocks` — блоки текстом как в исходнике, `lens` — слов в блоке) и `normalized` — что почищено в тексте |
-| `pipeline_info()` | Статус: `{ok, offline, notes}` — работает ли инструмент; `notes` пусто, если всё в порядке |
+| `segment_german(text)` | **Нарезка на блоки.** `text` — строка (предложения делятся сами) или список строк. Ответ: `sentences[]` (`input_index` — номер входного текста, `text` — предложение после чистки, `blocks` — блоки текстом как в исходнике, `word_counts` — слов в блоке) и `normalized` — правки текста `[{what, count}]` |
+| `health_check()` | Статус: `{ok, notes}` — работает ли инструмент; `notes` пуст, если всё в порядке |
 
 Пример нарезки (страница целиком):
 
 ```json
 segment_german("Meine Dienstleistungen umfassen nicht nur die Arbeit an Heizungsanlagen. ...")
-→ {"sentences": [{"item": 1, "text": "...", "blocks": ["Meine Dienstleistungen umfassen",
-   "nicht nur", "die Arbeit", ...], "lens": [3, 2, 2, ...]}], "normalized": []}
+→ {"sentences": [{"input_index": 1, "text": "...", "blocks": ["Meine Dienstleistungen umfassen",
+   "nicht nur", "die Arbeit", ...], "word_counts": [3, 2, 2, ...]}], "normalized": []}
 ```
 
 ## Как устроено
@@ -60,7 +60,7 @@ segment_german("Meine Dienstleistungen umfassen nicht nur die Arbeit an Heizungs
   `rule/config.json`. Путь к папке правила — переменная `RULE_ROOT` (дефолт — папка `rule`
   рядом с сервером: `server.py` вычисляет его от своего расположения).
 - Нет нарезчика или правила — `segment_german` не регистрируется, причина в
-  `pipeline_info().notes`; сервер при этом жив.
+  `health_check().notes`; сервер при этом жив.
 - `config.json` перечитывается на каждый вызов: правка правила действует без перезапуска.
 - Валидатор (`rule/validator.py`), регресс (`rule/smoke_test.py`) и разметка агенту не
   показываются — это инструменты разработки (CLI/CI).
@@ -68,5 +68,5 @@ segment_german("Meine Dienstleistungen umfassen nicht nur die Arbeit an Heizungs
 
 ## Файлы
 
-- `server.py` — сам MCP-сервер (FastMCP, stdio): нарезка (Stanza) + `pipeline_info`
+- `server.py` — сам MCP-сервер (FastMCP, stdio): нарезка + `health_check`
 - `version.json` — версия сервера (её видно в `serverInfo.version`)

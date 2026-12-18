@@ -110,8 +110,11 @@ def normalize(text: str):
     t = t.replace("\r\n", "\n").replace("\r", "\n")
     t = t.replace("\t", " ")
     t = re.sub(r"[ ]*\n[ ]*", " ", t)          # перенос строки внутри абзаца -> пробел
-    t = re.sub(r" {2,}", " ", t)               # двойные пробелы
     note("newline", 0 if t == before else 1)
+
+    before = t
+    t = re.sub(r" {2,}", " ", t)               # двойные пробелы
+    note("spaces", 0 if t == before else 1)
 
     before = t
     t = re.sub(r"\s+([,.;:!?])", r"\1", t)     # «Firma ,» -> «Firma,»

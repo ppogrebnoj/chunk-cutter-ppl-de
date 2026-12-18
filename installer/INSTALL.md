@@ -295,7 +295,7 @@ powershell -File installer\install_tools\offline_kit.ps1 -Action unpack -Archive
 пути) с записью `chunk-cutter-ppl-de` и `env: { PYTHONUTF8: "1", STANZA_RESOURCES_DIR: <путь> }`.
 `RULE_ROOT` сервер определяет сам. Конфиг MCP-клиента установщик не пишет: человек
 добавляет запись из сниппета и перезапускает клиент. Если сервер не видит правило,
-он пишет в журнал причину и фактический `RULE_ROOT`, а `pipeline_info()` возвращает `ok: false`
+он пишет в журнал причину и фактический `RULE_ROOT`, а `health_check()` возвращает `ok: false`
 и причину в `notes`.
 
 Запуск скриптов — через `.venv\Scripts\python.exe`: дефолтный каталог моделей подставляет
@@ -308,8 +308,8 @@ powershell -File installer\install_tools\offline_kit.ps1 -Action unpack -Archive
 .\.venv\Scripts\python.exe scripts\run_checks.py --check mcp_probe --json
 ```
 
-Список инструментов сервера: `segment_german` (нарезка текста на блоки) и `pipeline_info`
-(статус: `{ok, offline, notes}`). Остальное (валидатор, регресс, паспорт правила) — артефакты
+Список инструментов сервера: `segment_german` (нарезка текста на блоки) и `health_check`
+(статус: `{ok, notes}`). Остальное (валидатор, регресс, паспорт правила) — артефакты
 разработки в CLI/CI. `server_check` разбирает и декораторы, и динамическую регистрацию
 в `main()`, поэтому видит оба инструмента.
 

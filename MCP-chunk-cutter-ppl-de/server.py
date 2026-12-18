@@ -8,7 +8,7 @@ Stanford Stanza 1.15.0 (CPU). Работает полностью офлайн: 
 и повторная загрузка не требуется.
 
 Агент в другом проекте видит только этот сервер (файлов проекта у него нет), поэтому
-поверхность минимальная: segment_german — нарезать текст на блоки; pipeline_info —
+поверхность минимальная: segment_german — нарезать текст на блоки; health_check —
 проверить, что инструмент работает. Правило, валидатор, регресс и разметка — артефакты
 разработки: они живут в <root>/rule и агенту не показываются.
 
@@ -122,11 +122,8 @@ RULE_ROOT_DEFAULT = str(Path(__file__).resolve().parent.parent / "rule")
 # Что агент видит при подключении (MCP initialize). Первая строка — короткое «что это»,
 # дальше — минимум: инструменты и основной сценарий.
 _INSTRUCTIONS = (
-    "chunk-cutter-ppl-de: нарезка немецких предложений на блоки (смысловые фразы для "
-    "заучивания) по правилу V4.\n"
-    "segment_german(text) — нарезать текст; pipeline_info() — проверить, что инструмент "
-    "работает. Офлайн, только немецкий язык; первый вызов поднимает модель (может занять "
-    "десятки секунд)."
+    "chunk-cutter-ppl-de: нарезка немецких предложений на смысловые блоки для заучивания.\n"
+    "segment_german(text) — нарезать текст; health_check() — проверить, что инструмент работает."
 )
 
 mcp = FastMCP("chunk-cutter-ppl-de", instructions=_INSTRUCTIONS)
@@ -136,25 +133,20 @@ mcp._mcp_server.version = _get_server_version()
 
 # Описания инструментов — всё, что агент знает об инструменте. Первая фраза — короткая
 # (<= 100 символов): клиенты показывают её в каталоге инструментов одной строкой.
-# Никаких путей, версий и проектных внутренностей здесь нет.
-_PIPELINE_DESC = (
-    "Статус инструмента: работает ли нарезка (модель загружена, офлайн).\n"
-    "Без аргументов. Первый вызов поднимает модель Stanza — это может занять десятки секунд.\n"
-    "Выход: {ok — true, если всё в порядке; offline — true; notes — замечания (почему не "
-    "работает), пусто — всё в порядке}."
+# Никаких путей, версий, имён библиотек и проектных внутренностей здесь нет.
+_HEALTH_DESC = (
+    "Проверяет, что инструмент работает (модель загружена).\n"
+    "Без аргументов; первый вызов может занять десятки секунд.\n"
+    "Выход: {ok, notes}: ok=false и причина в notes — если что-то не так, иначе notes пуст."
 )
 
 _SEGMENT_DESC = (
-    "Нарезает немецкий текст на блоки по правилу V4 — смысловые фразы для заучивания.\n"
-    "Вход: text — немецкий текст (строка: абзац или страница — предложения делятся сами) "
-    "или список строк.\n"
-    "Выход: {sentences: [{item — номер входного текста (с 1), text — предложение после "
-    "чистки, blocks — блоки текстом как в исходнике, lens — число слов в каждом блоке}], "
-    "normalized — что почищено в тексте (неразрывные пробелы, мягкий перенос, лигатуры, "
-    "прямые кавычки → „…“, переводы строк)}.\n"
-    "Слова, порядок слов и пунктуация не меняются. Пример: "
-    "segment_german(\"Ich habe bei der Firma gearbeitet.\") → "
-    "sentences[0].blocks = [\"Ich habe\", \"bei der Firma gearbeitet.\"], lens = [2, 4]."
+    "Режет немецкий текст на смысловые блоки — фразы для заучивания.\n"
+    "Вход: text — строка (предложения делятся автоматически) или список строк.\n"
+    "Выход: {sentences: [{input_index — номер входного текста (с 1), text — предложение "
+    "после чистки, blocks — блоки текстом как в исходнике, word_counts — число слов в "
+    "каждом блоке}], normalized — правки текста: [{what, count}]}.\n"
+    "Слова, порядок слов и пунктуация не меняются."
 )
 
 
@@ -186,8 +178,9 @@ def _load_pipeline() -> "stanza.Pipeline":
             verbose=False,
         )
     except Exception as exc:  # noqa: BLE001
-        _load_notes.append(f"Не удалось загрузить '{PROCESSORS}': {exc}")
-        raise RuntimeError("Stanza pipeline не удалось загрузить: " + "; ".join(_load_notes))
+        _log("PIPELINE ERROR: %s" % exc)   # подробности — в лог; агенту — генерик-причина
+        _load_notes.append("модель не загружена")
+        raise RuntimeError("модель не загружена")
 
 
 def get_pipeline() -> "stanza.Pipeline":
@@ -219,39 +212,42 @@ def _texts_arg(text):
 
 
 def _segment_german_impl(text) -> dict:
-    """Нарезка текста на блоки по правилу V4.
+    """Нарезка текста на блоки.
 
-    text — строка или список строк (абзац/страница: делится на предложения сам).
-    Перед разбором текст чистится от технического мусора (NBSP, мягкие переносы,
-    лигатуры, прямые кавычки) — список правок в поле "normalized". Слова и пунктуация
-    исходника сохраняются. В ответе — только нужное агенту: sentences[{item, text,
-    blocks, lens}] и normalized (без путей, версий и статусов).
+    text — строка или список строк (предложения делятся автоматически).
+    Перед разбором текст чистится от технического мусора; список правок — в normalized
+    в человекочитаемом виде ([{what, count}], без внутренних id). Слова и пунктуация
+    исходника сохраняются. В ответе — только нужное агенту: sentences[{input_index,
+    text, blocks, word_counts}] и normalized (без путей, версий и статусов).
     Пример: segment_german("Ich habe bei der Firma gearbeitet.") →
-    {"sentences": [{"item": 1, "text": "Ich habe bei der Firma gearbeitet.",
-                    "blocks": ["Ich habe", "bei der Firma gearbeitet."], "lens": [2, 4]}],
+    {"sentences": [{"input_index": 1, "text": "Ich habe bei der Firma gearbeitet.",
+                    "blocks": ["Ich habe", "bei der Firma gearbeitet."], "word_counts": [2, 4]}],
      "normalized": []}
     """
     seg, cfg, pipe = get_segmenter(), rule_config(), get_pipeline()
+    # id правки из normalize.py -> человекочитаемое название (RULES: [(id, what), ...])
+    fix_names = dict(getattr(getattr(seg, "N", None), "RULES", []))
     out, all_fixes = [], []
     for k, t in enumerate(_texts_arg(text)):
         sentences, fixes = seg.segments_of_text(t, cfg, pipe)
         for f in fixes:
-            if f not in all_fixes:
-                all_fixes.append(f)
+            fix = {"what": fix_names.get(f.get("rule"), f.get("rule")), "count": f.get("count")}
+            if fix not in all_fixes:
+                all_fixes.append(fix)
         for x in sentences:
             out.append({
-                "item": k + 1,
+                "input_index": k + 1,
                 "text": x["text"],
                 "blocks": x["blocks"],
-                "lens": x["lens"],
+                "word_counts": x["lens"],
             })
     return {"sentences": out, "normalized": all_fixes}
 
 
 def segment_german(
     text: Annotated[str | list[str], Field(
-        description="Немецкий текст: строка (абзац или страница — предложения делятся "
-                    "автоматически) или список строк.")],
+        description="Немецкий текст: строка (предложения делятся автоматически) или "
+                    "список строк.")],
 ) -> dict:
     return _run_tool("segment_german", lambda: _segment_german_impl(text))
 
@@ -277,13 +273,14 @@ def _config_path() -> str:
 
 def _load_rule() -> None:
     """Импорт validator.py из RULE_ROOT (его импортирует segment.py). Нет файла — сервер
-    не падает: segment_german не регистрируется, причина — в pipeline_info().notes."""
+    не падает: segment_german не регистрируется, причина — в health_check().notes.
+    Агенту — генерик-строка без путей; подробности — в server.log."""
     global _RULE, _RULE_NOTE
     root = _rule_root()
     path = os.path.join(root, "validator.py")
     if not os.path.exists(path):
-        _RULE_NOTE = f"правило не подключено: в {root} нет validator.py; проверьте RULE_ROOT"
-        _log("RULE_STATUS: %s; RULE_ROOT=%s" % (_RULE_NOTE, root))
+        _RULE_NOTE = "нарезка не подключена (проверьте RULE_ROOT)"
+        _log("RULE_STATUS: нет validator.py; RULE_ROOT=%s" % root)
         return
     try:
         ref_dir = os.path.dirname(path)
@@ -296,22 +293,24 @@ def _load_rule() -> None:
         spec.loader.exec_module(mod)  # type: ignore[union-attr]
         _RULE = mod
     except Exception as exc:  # noqa: BLE001
-        _RULE_NOTE = f"правило не подключено: {exc}"
-        _log("RULE_STATUS: %s; RULE_ROOT=%s" % (_RULE_NOTE, root))
+        _RULE_NOTE = "нарезка не подключена (проверьте RULE_ROOT)"
+        _log("RULE_STATUS: импорт validator.py: %s; RULE_ROOT=%s" % (exc, root))
 
 
 def get_rule():
     if _RULE is None:
-        raise RuntimeError(_RULE_NOTE or "validator.py не подключен")
+        raise RuntimeError(_RULE_NOTE or "нарезка не подключена")
     return _RULE
 
 
 def _load_segmenter() -> None:
     """Импорт segment.py из RULE_ROOT (нарезчик)."""
     global _SEG, _SEG_NOTE
-    path = os.path.join(_rule_root(), "segment.py")
+    root = _rule_root()
+    path = os.path.join(root, "segment.py")
     if not os.path.exists(path):
-        _SEG_NOTE = f"нарезчик не подключён: нет {path}"
+        _SEG_NOTE = "нарезка не подключена (проверьте RULE_ROOT)"
+        _log("SEGMENTER: нет segment.py; RULE_ROOT=%s" % root)
         return
     try:
         ref_dir = os.path.dirname(path)
@@ -323,12 +322,13 @@ def _load_segmenter() -> None:
         spec.loader.exec_module(mod)  # type: ignore[union-attr]
         _SEG = mod
     except Exception as exc:  # noqa: BLE001
-        _SEG_NOTE = f"нарезчик не подключён: {exc}"
+        _SEG_NOTE = "нарезка не подключена (проверьте RULE_ROOT)"
+        _log("SEGMENTER: импорт segment.py: %s; RULE_ROOT=%s" % (exc, root))
 
 
 def get_segmenter():
     if _SEG is None:
-        raise RuntimeError(_SEG_NOTE or "segment.py не подключен")
+        raise RuntimeError(_SEG_NOTE or "нарезка не подключена")
     return _SEG
 
 
@@ -359,25 +359,25 @@ def _rule_status_text() -> str:
 
 
 # ============================ статус инструмента =============================
-def _pipeline_info_impl() -> dict:
-    """Статус для агента: {ok, offline, notes}. Без путей, версий и метрик.
+def _health_check_impl() -> dict:
+    """Статус для агента: {ok, notes}. Без путей, версий, имён библиотек и метрик.
 
-    Первый вызов поднимает пайплайн Stanza (десятки секунд) — заодно это и проверка,
-    что модель грузится. Если что-то не так (нет модели, правила, нарезчика) — ok=false,
-    причина в notes."""
+    Первый вызов поднимает модель (десятки секунд) — заодно это и проверка, что она
+    грузится. Если что-то не так (нет модели, правила, нарезчика) — ok=false, причина
+    в notes (генерик-строки; подробности — в server.log)."""
     notes = (list(_load_notes) + ([_RULE_NOTE] if _RULE_NOTE else [])
              + ([_SEG_NOTE] if _SEG_NOTE else []))
     try:
         get_pipeline()
-    except Exception as exc:  # noqa: BLE001 — статус, а не падение инструмента
+    except Exception:  # noqa: BLE001 — статус, а не падение инструмента
         if not _load_notes:
-            notes.append(str(exc))
-    return {"ok": not notes, "offline": True, "notes": notes}
+            notes.append("модель не загружена")
+    return {"ok": not notes, "notes": notes}
 
 
-@_async_tool("pipeline_info", _PIPELINE_DESC)
-def pipeline_info() -> dict:
-    return _run_tool("pipeline_info", lambda: _pipeline_info_impl())
+@_async_tool("health_check", _HEALTH_DESC)
+def health_check() -> dict:
+    return _run_tool("health_check", lambda: _health_check_impl())
 
 
 def _torch_version() -> str:
@@ -406,7 +406,7 @@ def _warmup() -> None:
     работающего MCP-сервера (event loop поднят, stdio-пайпы открыты) ВИСНЕТ НАВСЕГДА —
     ни в главном потоке, ни в anyio.to_thread. Причина: torch при первом импорте поднимает
     пул потоков (OpenMP/intra-op) и конфликтует с asyncio-петлёй и stdio-обёртками anyio
-    на Windows. Признак в логе — «TOOL pipeline_info start» без «ok».
+    на Windows. Признак в логе — «TOOL health_check start» без «ok».
 
     Тот же тест, но с импортом до mcp.run(): 0.1 с на вызов, пайплайн 24.5 с — всё отвечает.
     Поэтому нагружаем torch и stanza синхронно на старте (вне петли) и только потом отдаём
@@ -447,7 +447,7 @@ def main() -> None:
 
 
 # Нарезчик подключаем до регистрации segment_german: нет правила или нарезчика —
-# инструмента нет (причина — в pipeline_info().notes), сервер живёт.
+# инструмента нет (причина — в health_check().notes), сервер живёт.
 _load_rule()
 _load_segmenter()
 if _RULE is not None and _SEG is not None:
